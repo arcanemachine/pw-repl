@@ -219,9 +219,10 @@ pw-repl where           # which REPL send would reach
 `pw-repl send` sends one command and prints its result, through the server when one is running, and
 through the `pw-repl` tmux session otherwise. Chain several in the shell: `&&` stops at the first that
 fails or is not confirmed (exit 1 or 2), and `;` carries on. `-t` is how long it waits for the answer
-(default 20s). Times, there and in every command, are in milliseconds, as in Playwright, or in seconds
-with an `s`: `-t 90000` or `-t 90s`. A send that gives up cancels its command: one still queued never
-runs, and one running is no longer waited for.
+(default 20s, or the command's own time and 10s more, such as `eval --timeout=60s`'s). Times, there
+and in every command, are in milliseconds, as in Playwright, or in seconds with an `s`: `-t 90000` or
+`-t 90s`. A send that gives up cancels its command: one still queued never runs, and one running is no
+longer waited for, though what it began in the page may go on.
 
 Several agents can share one REPL. `pw-repl send -c <name>` (or `PW_CLIENT=<name>`) sends as a client
 with a selected tab of its own, shown in the REPL as `[server:<name>]`. `modes` says which client turned

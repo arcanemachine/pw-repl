@@ -156,8 +156,7 @@ own lists them all.
                             as in the address bar.
       Options:
         --timeout=<time>    how long the page has to load (its HTML parsed, not its images). Default: 15s.
-                            Past 20s, give send time too, or it gives up first: pw-repl send -t 70s goto
-                            --timeout=60s <url>.
+                            send waits that long too, unless its -t is shorter.
 
       A page that does not load says why, as wait load does: a failed request, after which the tab shows
       Chrome's error page (info names the URL that failed), or an answer with no page (a 204), which leaves
@@ -297,7 +296,7 @@ first, as Playwright does; profile counts that scroll in the action's step.
 
       Held keys (--delay --repeat): for a page that reacts to a held key, such as an arrow that keeps moving a
       selection. A printable key types its character with each repeat. The key is let go at the end, and if
-      the command fails. send waits 20s by default: a longer hold needs a longer send -t.
+      the command fails. send waits for the hold, unless its -t is shorter.
 
       A key whose key and code differ, as a numpad's with Num Lock off (key ArrowUp, code Numpad8), is beyond
       press: send cdp Input.dispatchKeyEvent twice, with these parameters, then with "keyUp" in place of
@@ -458,9 +457,9 @@ Output is capped; --all right after the command, or at the end, shows everything
         new --wait <time>   watch new, once it has something: waits up to time for someone to act, then
                             answers once the tab has been quiet for 1s (5s at most), so requests a step starts
                             a moment later are under it. A slow one shows as pending: the next watch new shows
-                            its answer, and body <#> what it returned. Nothing within time: No new steps. Give
-                            send longer: pw-repl send -t 330s watch new --wait 300s (an agent's shell may stop
-                            a command past 10 minutes).
+                            its answer, and body <#> what it returned. Nothing within time: No new steps. send
+                            waits that long too, unless its -t is shorter (an agent's shell may stop a command
+                            past 10 minutes).
         save <file>         writes the steps as commands, a file that pw-repl send --file <file> runs again;
                             it refuses a file that exists.
       Options (watch on):
@@ -547,7 +546,7 @@ Output is capped; --all right after the command, or at the end, shows everything
         on                  starts a performance trace of the selected tab, until profile off (at most 120s;
                             give it a time for longer).
         [time]              records that long (1s or more), then prints. Other commands wait until it ends.
-                            Over 20s, give send time too: pw-repl send -t 70s profile on 60s.
+                            send waits that long too, unless its -t is shorter.
         off                 stops it and prints the summary.
         reload              reloads the tab and profiles its load, until its network is idle (at most 10s
                             after load) and half a second more. For work that starts later (a timer): profile
@@ -784,7 +783,8 @@ Output is capped; --all right after the command, or at the end, shows everything
                             quoted waits for that text. Quote text that ends in a number, as for text.
         load                for the page to finish loading (its load event), counting a navigation that began
                             since the previous command began: click a link, then wait load.
-        [time]              how long, with no limit (give send time too: send -t). Default: 10s.
+        [time]              how long, with no limit (send waits that long too, unless its -t is shorter).
+                            Default: 10s.
       Options:
         --gone              until nothing matching is visible (removed or hidden): wait .spinner --gone. Done
                             at once if nothing matches yet, so wait for it to appear first if it may not have.
@@ -1051,6 +1051,7 @@ runs.
         on                  records both until capture off, which prints them.
         requests | console  records only one.
         [time]              records that long (1s or more), then prints. Other commands wait until it ends.
+                            send waits that long too, unless its -t is shorter.
         (none)              says whether one is running, or shows the last one.
 
       A timed capture suits recording what someone does in the browser; around your own commands, use capture
@@ -1196,8 +1197,9 @@ show sensitive data (cdp Network.getCookies shows cookie values).
                             with // comments. With a ref or a selector after the path, it is a function called
                             with that element (the first match). Over send, a relative path is from your
                             shell's current folder.
-        --timeout=<time>    how long the page has to answer. Default: 15s. Past 20s, give send time too, or it
-                            gives up first and cancels the eval: pw-repl send -t 70s eval --timeout=60s ...
+        --timeout=<time>    how long the page has to answer. Default: 15s. send waits that long too, unless
+                            its -t is shorter. When either gives up, the JavaScript runs on in the page until
+                            it ends or the tab reloads, and the next eval in the tab says so.
         --all               the whole result, not capped.
 
       Its options go before the JavaScript, in any order; --all may also go at the very end, after it.

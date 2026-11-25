@@ -62,9 +62,12 @@ command, every word is the command's, -t 30s included.
 
 Exit status: 0 ok, 1 command error, 2 completion not confirmed, 64 usage or unreachable. -t is how long
 send waits for the answer, in milliseconds or with s for seconds (default 20s: 20000); it does not
-lengthen a command's own limits, such as the 5s an action waits for its element. Over the server, giving
-up cancels the command: one still queued is never run, and one running is no longer waited for, though
-what it began in the page may go on.
+lengthen a command's own limits, such as the 5s an action waits for its element. Without -t, send waits
+20s, or the command's own time and 10s more when that is longer: eval's, goto's, reload's and tab new's
+--timeout, wait's, sleep's, profile on's and capture on's time, screenshot's --delay, watch new --wait
+and press's --delay. Over the server, giving up cancels the command: one still queued is never run, and one
+running is no longer waited for, though what it began in the page may go on (an eval runs on until it
+ends or the tab reloads).
 
 --file <file> runs each line of a file as a command, in order, as if typed at the REPL's prompt: quoted
 as the prompt reads it (no shell), with a file it records, uploads or saves relative to this folder, as
@@ -189,6 +192,7 @@ function parseSendArgs(args, subcommand) {
   if (!allowCommand && words.length) usage(`${subcommand} takes no command (got ${shellLine(words)})`, subcommand);
   if (options.file && words.length) usage(`a command or --file, not both (got --file and ${shellLine(words)})`, subcommand);
   options.command = require('../lib/send').commandLine(words);
+  options.timeoutGiven = given.has('-t');
   return options;
 }
 

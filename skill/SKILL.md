@@ -107,11 +107,12 @@ A REPL in a terminal stops at its prompt (`quit`, or Ctrl-C); `send quit` is ref
 
 ```bash
 pw-repl send tab
-pw-repl send -t 90s 'screenshot -d 60s'   # wait longer than the 20s default
+pw-repl send eval --timeout=60s --file=walk.js   # send waits the 60s too
 ```
 
-Times, in send's `-t` and in every command, are in milliseconds, as in Playwright, or in seconds with an
-`s`: `-t 90000` or `-t 90s`.
+`send` waits 20s for the answer, or the command's own time and 10s more when that is longer (eval's
+`--timeout`, wait's time; `pw-repl send --help` lists them); `-t` sets it. Times, in send's `-t` and in
+every command, are in milliseconds, as in Playwright, or in seconds with an `s`: `-t 90000` or `-t 90s`.
 
 Always send commands with `pw-repl send`; don't type into the pane yourself, except `quit` at the prompt
 of a REPL of your own, which `send` refuses. The words after `send` are the command. For `fill`, `type`,
@@ -181,8 +182,9 @@ When a page is slow or feels laggy, `requests` shows a slow response; for what t
 with, `profile on` and `profile off` around what you do, or while the user uses it (`help profile`).
 
 Exit status: `0` ok, `1` the command failed, `2` completion not confirmed (outcome unknown: do not
-blindly retry a change), `64` usage or the REPL is not reachable. `pw-repl --help` has the options, and
-`pw-repl send --help` the rest of send's.
+blindly retry a change; an eval runs on in the page until it ends or the tab reloads), `64` usage or
+the REPL is not reachable. `pw-repl --help` has the options, and `pw-repl send --help` the rest of
+send's.
 
 ## Learn the commands
 

@@ -572,6 +572,47 @@ describe('send\'s command line', () => {
   });
 });
 
+describe('how long send waits', () => {
+  const { sendWait, commandLine } = require('../lib/send');
+
+  it('waits as long as a command was given to wait or run for, with no -t', () => {
+    const limits = {
+      'eval --timeout=200s --file=x.js': 200000,
+      'eval --all --file="a b.js" --timeout 30s 1': 30000,
+      'eval 1 --timeout=60s': null,
+      'goto --timeout=60s example.com': 60000,
+      'reload --timeout 40s': 40000,
+      'tab new --window 2 --timeout=45s example.com': 45000,
+      'tab new example.com': null,
+      'wait .spinner --gone 45s': 45000,
+      'wait text "Showing 30" 25s': 25000,
+      'wait message 30s': 30000,
+      'wait message 42': null,
+      'sleep 25s': 25000,
+      'profile on 60s --cpu': 60000,
+      'profile on --cpu': null,
+      'screenshot -d 30s': 30000,
+      'screenshot 30s': null,
+      'watch new --wait 90s': 90000,
+      'watch new --wait 90s --all': 90000,
+      'watch --all new --wait 90s': 90000,
+      'capture on requests 25s': 25000,
+      'capture on': null,
+      'press ArrowDown --delay=30000 --repeat': 30000,
+      'click e5': null,
+    };
+    for (const [line, limit] of Object.entries(limits)) {
+      assert.equal(sendWait(line, { timeout: 20000 }), limit === null ? 20000 : Math.max(20000, limit + 10000), line);
+    }
+    assert.equal(sendWait(commandLine(['wait', 'text', 'Showing 30']), { timeout: 20000 }), 20000, 'quoted text that ends in a number is not a time');
+    assert.equal(sendWait('sleep 1s', { timeout: 20000 }), 20000, 'never less than the default');
+  });
+
+  it('waits as -t says when it is given', () => {
+    assert.equal(sendWait('eval --timeout=200s 1', { timeout: 5000, timeoutGiven: true }), 5000);
+  });
+});
+
 describe('send --file variables', () => {
   const { variablesIn, expandVariables } = require('../lib/syntax');
   const values = { PW_PASSWORD: 'a"b\\c d', PW_WHO: 'Ada' };

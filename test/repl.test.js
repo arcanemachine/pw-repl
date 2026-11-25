@@ -76,10 +76,19 @@ describe('REPL against a real browser', { skip: SKIP }, () => {
     await waitFor(() => repl.stdout.slice(start).includes('new Promise(() => {})'), 'the hung eval running');
     const queued = await pwSend(['-t', '1000', 'eval', 'window.droppedRan = 1']);
     assert.equal(queued.status, 2, queued.output);
-    assert.equal((await hung).status, 2);
+    const gaveUp = await hung;
+    assert.equal(gaveUp.status, 2);
+    assert.match(gaveUp.output, /^completion not confirmed: send gave up after 3s \(send -t <time> waits longer\)\. If the command had begun, it may still act on the page \(an eval runs on until it ends or the tab reloads\): check the page before running it again$/m);
     await waitFor(() => /new Promise\(\(\) => \{\}\): cancelled, its sender gave up; it may still be acting on the page/.test(repl.stdout.slice(start)), 'the cancel in the pane');
     assert.match(repl.stdout.slice(start), /window\.droppedRan = 1: dropped, its sender gave up before it ran/);
-    assert.equal(await ok('eval String(window.droppedRan)'), 'undefined', 'the queue moved on, and the dropped one never ran');
+    const after = await repl.run('eval String(window.droppedRan)');
+    assert.match(after.output, /^Note: an earlier eval's JavaScript, begun \S+ ago, is still running in this tab: the REPL stopped waiting for it[^\n]*reload stops it\.\nundefined$/, 'the queue moved on, the dropped one never ran, and the cancelled one still runs');
+  });
+
+  it('waits as -t says over a command\'s own time', async () => {
+    const short = await pwSend(['-t', '1s', 'sleep', '3s']);
+    assert.equal(short.status, 2, short.output);
+    assert.match(short.output, /send gave up after 1s/);
   });
 
   it('lists the files a client wrote that are still there when it closes', async () => {
@@ -210,14 +219,26 @@ describe('REPL against a real browser', { skip: SKIP }, () => {
 
   it('gives an eval the time --timeout says, and says how to give it more', async () => {
     assert.equal(await ok('eval --timeout=3s new Promise(r => setTimeout(() => r("done"), 100))'), 'done');
-    const short = await repl.run('eval --timeout=300 new Promise(() => {})');
+    const short = await repl.run('eval --timeout=300 new Promise(r => window.finish = r)');
     assert.equal(short.status, 'error');
-    assert.match(short.output, /^Error: Page evaluation timed out after 300ms: eval --timeout=<time> waits longer \(and send -t with it\)/);
+    assert.match(short.output, /^Error: Page evaluation timed out after 300ms\. The JavaScript may still be running in the page, and an eval run meanwhile mixes with it: reload stops it\. eval --timeout=<time> waits longer/);
+    await ok('eval finish()');
     assert.match((await repl.run('eval --timeout=soon 1')).output, /Usage: eval --timeout=<time> <JavaScript>/);
     assert.doesNotMatch(await ok('eval --timeout=3s --all "x".repeat(13000)'), /truncated/, '--all after --timeout is an option, not JavaScript');
     const late = await repl.run(`eval "'abc' + ''" --timeout=5s --all`);
     assert.match(late.output, /SyntaxError[\s\S]*\n\(--timeout after the JavaScript is read as JavaScript: eval's options go before it\)$/m, 'an option after it, said when the page cannot read it');
     assert.equal(await ok('eval let all = 3; 1 - --all + 0'), '-1', 'JavaScript that reads as an option, and runs, gets no hint');
+  });
+
+  it('says an eval it stopped waiting for is still running, until it ends or the tab reloads', async () => {
+    await repl.run('eval --timeout=300 new Promise(r => window.finish = r)');
+    const next = await repl.run('eval finish(); 1 + 1');
+    assert.match(next.output, /^Note: an earlier eval's JavaScript, begun \S+ ago, is still running in this tab[^\n]*\n2$/);
+    assert.equal(await ok('eval 1 + 1'), '2', 'it ended');
+    await repl.run('eval --timeout=300 await new Promise(r => window.finish = r); 1');
+    assert.match((await repl.run('eval 1 + 1')).output, /^Note: an earlier eval's JavaScript/, 'statements with await, run as the console runs them');
+    await ok('reload');
+    assert.equal(await ok('eval 1 + 1'), '2', 'the reload stopped it');
   });
 
   it('reads what a page copied, granting the tab the clipboard only while it reads', async () => {
