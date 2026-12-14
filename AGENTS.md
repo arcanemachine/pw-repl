@@ -93,7 +93,8 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/): `fe
 
 1. `npm outdated` and `npm audit` show nothing that needs doing first: a dependency bumped after the tag
    means cutting the release again. Dependencies are always the newest
-   stable release, never pinned back. When the newest breaks a test, fix it in our code; only a
+   stable release at least 7 days old, never pinned back: `.npmrc`'s `min-release-age=7` makes npm install and
+   npm outdated skip anything younger. When the newest breaks a test, fix it in our code; only a
    regression of the dependency's own, with the fix already in its next release, keeps the version before
    it, until that release ships. `@types/node` stays on the major of the oldest Node in `engines`, so that
    type-checking flags an API that Node lacks: move it up when `engines` does.
