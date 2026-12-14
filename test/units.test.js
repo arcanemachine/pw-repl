@@ -786,7 +786,7 @@ describe('release check', () => {
 });
 
 describe('drawing', () => {
-  const { keepDrawing, drawUntilIdle, DRAW_IDLE } = require('../lib/cdp');
+  const { keepDrawing, holdDrawing, drawUntilIdle, DRAW_IDLE } = require('../lib/cdp');
   const { tabState } = require('../lib/tabstate');
 
   // Only what keepDrawing uses of a page, with the CDP methods it sends written down.
@@ -832,5 +832,16 @@ describe('drawing', () => {
     assert.equal(p.sent.at(-1), 'Page.startScreencast', 'drawing again at the next command, its focus already told');
     assert.equal(p.sent.filter((/** @type {string} */ m) => m === 'Emulation.setFocusEmulationEnabled').length, 1);
     drawUntilIdle();
+  });
+
+  it('keeps a held tab drawing past its commands, until let go', async () => {
+    const p = /** @type {any} */ (page());
+    await keepDrawing(p);
+    holdDrawing(p, true);
+    drawUntilIdle();
+    assert.ok(!tabState(p).drawIdle, 'no idle timer while held');
+    holdDrawing(p, false);
+    assert.ok(tabState(p).drawIdle, 'let go, it stops once idle, as after a command');
+    clearTimeout(tabState(p).drawIdle);
   });
 });

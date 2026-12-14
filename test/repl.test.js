@@ -312,6 +312,59 @@ describe('REPL against a real browser', { skip: SKIP }, () => {
     assert.equal(await ok('click "text=510 146.6"'), 'Clicked: text=510 146.6');
   });
 
+  it('logs an expression on each frame, keeping each change, from framelog on or from a reload\'s first frame', async () => {
+    await ok(`goto ${site.url}/frames`);
+    const values = (/** @type {string} */ text) => [...text.matchAll(/^\s*\+\d+ms\s+frame\s+\d+\s+(.*)$/gm)].map(m => m[1]);
+    // Rows come as the page draws: read until there are as many as wanted, not for a time.
+    const rowsOf = async (/** @type {number} */ count) => {
+      for (let tries = 0; tries < 100; tries += 1) {
+        const text = await ok('framelog');
+        if (values(text).length >= count) return text;
+        await new Promise(r => setTimeout(r, 30));
+      }
+      return ok('framelog');
+    };
+    assert.match(await ok('framelog on document.body?.dataset.v'), /^Framelog on for 10s; frame 1: "drawn"$/m);
+    assert.match((await repl.run('framelog on 1')).output, /already on in this tab/);
+    assert.match(await ok('modes'), /\(framelog\)/);
+    // One frame of "flash", then back: the kind of change no command after it could see.
+    await ok('eval requestAnimationFrame(() => { document.body.dataset.v = "flash"; requestAnimationFrame(() => { document.body.dataset.v = "drawn"; }); })');
+    const text = await rowsOf(3);
+    assert.deepEqual(values(text), ['"drawn"', '"flash"', '"drawn"'], 'one row per change, in order; the iframe\'s body adds none');
+    const frames = [...text.matchAll(/frame\s+(\d+)/g)].map(m => Number(m[1]));
+    assert.equal(frames[2], frames[1] + 1, 'the flash lasted one frame');
+    assert.match(await ok('framelog off'), /^Framelog off; 3 rows \(ms from framelog on\)/);
+    assert.match(await ok('framelog'), /No framelog in the selected tab/);
+
+    // From the first frame of a reload, before the page's own first frame changed it; a CSP without eval does not stop it.
+    assert.match(await ok('framelog on --reload document.body?.dataset.v'), /^Framelog on for 10s, from the reloaded page's first frame/m);
+    const loaded = values(await rowsOf(2));
+    assert.deepEqual(loaded.filter(v => v !== 'undefined').slice(0, 2), ['"early"', '"drawn"'], loaded.join(' '));
+    await ok('framelog off');
+
+    // What it cannot read is said at on, not left to log nothing.
+    assert.match((await repl.run('framelog on await 1')).output, /framelog takes one JavaScript expression.*SyntaxError/);
+    assert.match(await ok('framelog on --max=300 [undefined, NaN, document.body, () => 1]'), /frame 1: \[undefined,NaN,<body>,function\]$/m);
+    for (let tries = 0; tries < 100 && !/stopped/.test(await ok('framelog')); tries += 1) await new Promise(r => setTimeout(r, 30));
+    assert.match(await ok('framelog'), /^Framelog stopped, as its --max of 300ms ran out; 1 row/m);
+    assert.doesNotMatch(await ok('modes'), /framelog/, 'a stopped log is no longer a mode');
+    await ok('framelog off');
+    assert.match(await ok('framelog on Promise.resolve(1)'), /frame 1: threw a promise: framelog reads each frame without waiting/);
+    await ok('framelog off');
+
+    // Across a page load to another origin: a page line, times that go on from the same start, and the new page read too.
+    await ok(`goto ${site.url}/frames`);
+    await ok('framelog on location.protocol');
+    await ok(`goto ${site.secureUrl}/frames`);
+    const across = await rowsOf(2);
+    assert.match(across, new RegExp(`page: ${site.secureUrl}/frames\\n\\s*\\+\\d+ms\\s+frame 1\\s+"https:"`), across);
+    const times = [...across.matchAll(/\+(\d+)ms/g)].map(m => Number(m[1]));
+    assert.ok(times[1] >= times[0], `times go on: ${times}`);
+    // modes off stops it too.
+    assert.match(await ok('modes off'), /framelog off \(2 rows dropped\)/);
+    assert.match(await ok('framelog'), /No framelog in the selected tab/);
+  });
+
   it('double-clicks at a point, where two clicks make no dblclick', async () => {
     await ok(`tab new ${site.url}/pick`);
     try {

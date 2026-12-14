@@ -180,6 +180,8 @@ with another client.
 
 When a page is slow or feels laggy, `requests` shows a slow response; for what the page itself is busy
 with, `profile on` and `profile off` around what you do, or while the user uses it (`help profile`).
+For something on screen for a frame or two (a jump, a flash, which of two changes lands first), `framelog
+on <expression>` reads it on every frame and keeps each change (`help framelog`).
 
 Exit status: `0` ok, `1` the command failed, `2` completion not confirmed (outcome unknown: do not
 blindly retry a change; an eval runs on in the page until it ends or the tab reloads), `64` usage or

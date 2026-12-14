@@ -253,6 +253,12 @@ async function startSite() {
     }
     if (req.url === '/events/push') { for (const stream of streams) stream.write(`data: ${query}\n\n`); res.writeHead(204); return res.end(); }
     if (req.url === '/frame') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<!doctype html><title>Frame</title><iframe srcdoc="<button>inner</button>"></iframe>'); }
+    // framelog: a state set while the page parses, changed in its first frame; an iframe whose body has
+    // none; and a CSP that refuses eval, as framelog's script must not need it.
+    if (req.url === '/frames') {
+      res.writeHead(200, { 'Content-Type': 'text/html', 'Content-Security-Policy': "script-src 'unsafe-inline'" });
+      return res.end('<!doctype html><title>Frames</title><body><iframe srcdoc="<p>inner</p>"></iframe><script>document.body.dataset.v = "early"; requestAnimationFrame(() => { document.body.dataset.v = "drawn"; });</script>');
+    }
     // Several matches: one under an overlay, one hidden, one free; and a pad that logs mouse events.
     if (req.url === '/pick') {
       res.writeHead(200, { 'Content-Type': 'text/html' });

@@ -168,6 +168,7 @@ example the Docker bridge gateway, `ip route | awk '/default/ {print $3}'`).
 | replay what I clicked through         | `watch save flow.txt`, then `pw-repl send --file flow.txt`            |
 | record requests and console together  | `capture on`, then `capture off`                                      |
 | find what makes the page slow         | `profile on`, then `profile off`; `profile reload` for a load         |
+| catch a jump or flash lasting a frame | `framelog on <expression>`, then `framelog off`                       |
 | fake a backend response               | `route <glob> <status> <json>`, `route <glob> abort`                  |
 | change or slow an API response        | `route <glob> patch <json>`, `route <glob> delay <time>`              |
 | cut or slow the whole network         | `network off`, `network slow`, then `network on`                      |
@@ -185,7 +186,7 @@ it all.
 ### Modes
 
 Some commands turn on a mode that stays on until you turn it off: `watch`, `capture`, `profile`,
-`record`, `route`, `websocket route`, `network off` or `slow`, `emulate`, `viewport`, `highlight`, `cursor`,
+`framelog`, `record`, `route`, `websocket route`, `network off` or `slow`, `emulate`, `viewport`, `highlight`, `cursor`,
 `toast` and `title`.
 While any are on in the selected tab, the prompt shows them: `(watch network:off routes:2) pw>`. `modes`
 lists them for every tab, and `modes off` turns them all off. Each of these commands on its own shows
