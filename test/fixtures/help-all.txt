@@ -216,6 +216,9 @@ first, as Playwright does; profile counts that scroll in the action's step.
       visible, enabled or stable, or <div class="overlay"> intercepts pointer events (something covers it).
       Stopped after it was sent, as when the page stops answering, the outcome is unknown.
 
+      For a point rather than an element (a marker drawn on a canvas): mouse click <x> <y>, mouse dblclick <x>
+      <y>.
+
       Scrolled to reach it: like Playwright, every command that acts on an element (click, hover, drag, fill,
       check, ...) first scrolls it into view, in each box that clips it, including a box with overflow:
       hidden, which a user cannot scroll. A page that pans and zooms with a CSS transform inside such a box
@@ -230,6 +233,8 @@ first, as Playwright does; profile counts that scroll in the action's step.
       click --click-count=2, as Playwright's dblclick is. For a triple-click: click --click-count=3.
 
   hover <selector>                                    hover, choosing the match as click does
+      For a point rather than an element: mouse move <x> <y>.
+
   drag <from> <to> | <x1> <y1> <x2> <y2>              drag an element onto another, or between points
       Arguments:
         <from> <to>         selectors or snapshot refs, each quoted if it has spaces: drag e5 e9, drag

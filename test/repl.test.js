@@ -296,6 +296,22 @@ describe('REPL against a real browser', { skip: SKIP }, () => {
     assert.match((await repl.run('dblclick #name --click-count=3')).output, /dblclick is a click count of 2; for another count, click --click-count=<n>/);
   });
 
+  it('points click, dblclick and hover given a point at the mouse commands', async () => {
+    const said = async (/** @type {string} */ line) => (await repl.run(line)).output;
+    assert.match(await said('click 510 146.6'), /click takes a selector, not a point; for a point in the viewport: mouse click 510 146\.6 \(help mouse\)/);
+    assert.match(await said('click 510 146.6 right'), /mouse click 510 146\.6 right \(help mouse\)/);
+    assert.match(await said('click 510 146.6 --button=right'), /mouse click 510 146\.6 right \(help mouse\)/);
+    assert.match(await said('click 510,146.6'), /mouse click 510 146\.6 \(help mouse\)/);
+    assert.match(await said('dblclick -4 20'), /dblclick takes a selector, not a point; for a point in the viewport: mouse dblclick -4 20 /);
+    assert.match(await said('hover 10 20'), /hover takes a selector, not a point; for a point in the viewport: mouse move 10 20 /);
+    assert.match(await said('click 510 146.6 --click-count=2'), /mouse click 510 146\.6 --click-count=2 \(help mouse\)/);
+    assert.doesNotMatch(await said('hover 10 20 right'), /not a point/);
+    assert.doesNotMatch(await said('click 1 2 3'), /not a point/);
+    // A selector that only has numbers in it is still a selector.
+    await ok('eval document.body.insertAdjacentHTML("beforeend", "<button>510 146.6</button>")');
+    assert.equal(await ok('click "text=510 146.6"'), 'Clicked: text=510 146.6');
+  });
+
   it('double-clicks at a point, where two clicks make no dblclick', async () => {
     await ok(`tab new ${site.url}/pick`);
     try {
