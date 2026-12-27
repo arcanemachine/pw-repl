@@ -233,7 +233,7 @@ function serveSocket(req, socket) {
 }
 
 async function startSite() {
-  // Open SSE streams, each sent what /events/push?<text> asks for.
+  // Open SSE streams, each sent what /events/push?<text> asks for, until /events/end ends them.
   const streams = new Set();
   // Requests for /api/held, answered when /api/release is asked for: a test decides when they finish.
   /** @type {http.ServerResponse[]} */
@@ -252,6 +252,7 @@ async function startSite() {
       return;
     }
     if (req.url === '/events/push') { for (const stream of streams) stream.write(`data: ${query}\n\n`); res.writeHead(204); return res.end(); }
+    if (req.url === '/events/end') { for (const stream of streams) stream.end(); res.writeHead(204); return res.end(); }
     if (req.url === '/frame') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<!doctype html><title>Frame</title><iframe srcdoc="<button>inner</button>"></iframe>'); }
     // framelog: a state set while the page parses, changed in its first frame; an iframe whose body has
     // none; and a CSP that refuses eval, as framelog's script must not need it.

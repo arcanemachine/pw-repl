@@ -178,6 +178,9 @@ and `watch save <file>` writes the steps as commands that `send --file` runs aga
 Before you watch someone, read `help watch`: what it keeps and leaves out, passwords, and sharing a watch
 with another client.
 
+To wait for an answer that streams in (a chat's), `wait request <url-part>` on the request that streams it
+returns once the stream ends (`help wait` says how to find that request).
+
 When a page is slow or feels laggy, `requests` shows a slow response; for what the page itself is busy
 with, `profile on` and `profile off` around what you do, or while the user uses it (`help profile`).
 For something on screen for a frame or two (a jump, a flash, which of two changes lands first), `framelog

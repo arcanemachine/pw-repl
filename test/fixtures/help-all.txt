@@ -851,6 +851,19 @@ Output is capped; --all right after the command, or at the end, shows everything
       A page that changes its own URL without loading (an app's own routing) is not a load: wait for something
       on the new view instead. A wait that times out is an error; the REPL carries on.
 
+      An answer that streams in (a chat): send the message, then wait request <part> right after, with a time
+      long enough for the whole answer. A streamed response counts once its stream ends, not when it starts,
+      and an EventSource once the page closes it, so a pause midway does not end the wait:
+
+        press Enter
+        wait request /chat/stream 60s
+
+      Name the request that streams, and no other: the first match to finish ends the wait, so where the page
+      posts the message to /chat/send and streams the answer from /chat/stream, wait request /chat returns on
+      the post. To find it, send one message, and look in requests for the one that took as long as the
+      answer. For an answer over a WebSocket or an EventSource that stays open, wait message <text> waits for
+      what the app sends at its end, if it sends something (messages shows them).
+
   sleep <time>                                         wait a fixed time: sleep 1500, or sleep 1.5s
       While recording, each action is already followed by a pause (help record): a sleep adds to it.
 

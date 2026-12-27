@@ -2924,6 +2924,15 @@ describe('REPL against a real browser', { skip: SKIP }, () => {
     assert.match(await ok('requests 50'), /\(\d+ hidden between these: images, fonts, stylesheets, media and extension requests; requests --all shows them\)$/);
   });
 
+  it('waits for a streamed response until its stream ends', async () => {
+    // /events sends "first" and "second" as it opens, then stays open until /events/end.
+    await ok('eval window.answer = ""; fetch("/events").then(async r => { for await (const part of r.body.pipeThrough(new TextDecoderStream())) answer += part; }); 0');
+    await waitFor(async () => /second/.test(await ok('eval answer')), 'the start of the answer');
+    assert.match((await repl.run('wait request **/events 200')).output, /^Error: No response matching .* \(#\d+ is still pending\)$/, 'begun, with some of it shown, is not enough');
+    await ok('eval fetch("/events/end"); 0');
+    assert.match(await ok('wait request **/events 5s'), /^#\d+ GET 200 \S+\/events$/);
+  });
+
   it('keeps a WebSocket\'s messages, and an SSE stream\'s, with a line for each in requests', async () => {
     await ok(`goto ${site.url}/socket-page`);
     assert.match(await ok('wait message "echo hello 1"'), /^#\d+ \S+ received echo hello 1$/);
