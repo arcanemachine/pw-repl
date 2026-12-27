@@ -49,13 +49,17 @@ If you hit a limitation or write a workaround, consider adding the capability to
   (a page global on `window`, a field Node's or Playwright's types leave out) goes in
   `types/globals.d.ts`. A gap in someone else's types is filled with a cast or that file, never by
   changing what the code does.
-- `npm test` runs the suite (about two and a half minutes): a private headless Chromium, a local test site
+- `npm test` runs the suite (under a minute; its files run side by side): a private headless Chromium, a local test site
   (`test/harness.js`, over http and, on a self-signed certificate in `test/tls`, https), and the real REPL
   with its server. Nothing is mocked, and the shared browser is never touched. It finds Chromium through `PW_TEST_CHROME`, or where `--launch` looks (Playwright's
   browsers, then the `PATH`), and skips the browser tests if there is none. Add a test with each new
-  command or behaviour. In `test/repl.test.js` each test starts in a fresh tab of its own, and every mode
-  is turned off after it; a test whose REPL quits, times out or is killed goes in
-  `test/repl-alone.test.js`, with a Chromium of its own.
+  command or behaviour. The tests of commands are in four files by subject, each with a Chromium and REPL of
+  its own (`sharedBrowser` in `test/harness.js`), where each test starts in a fresh tab and every mode is
+  turned off after it: `test/repl-act.test.js` (acting on a page, clients), `test/repl-watch.test.js`
+  (profile, tabs and windows, watch), `test/repl-page.test.js` (waits, emulation, screenshots, recording,
+  navigation) and `test/repl-network.test.js` (requests, routes, sockets, console, modes, dialogs, overlays).
+  The suite takes as long as the longest of them: keep them about even. A test whose REPL quits, times out
+  or is killed goes in `test/repl-alone.test.js`, with a Chromium of its own.
 - A command's help (`lib/help.js`) follows playwright-cli's layout: `usage` and `summary`; `args` and
   `options`, one `[name, text]` each, with the default in its text (`Default: 750; 0 none.`), and a short
   form in its name (`-d, --delay <time>`); a second long name gets a line of its own (`alias for
@@ -69,7 +73,8 @@ If you hit a limitation or write a workaround, consider adding the capability to
   unit test compares them.
 - Time each full run, and put the result in the body of the commit it tests (`npm test: 151 tests, 79s`),
   with the load average (`uptime`) when it is high. Compare with the last commit that has one (`git log
-  --grep='npm test:'`): a run that grew by more than a few seconds, at a like load (a busy machine slows
+  --grep='npm test:'`), remembering that the files run side by side, so fewer or busier cores count for more:
+  a run that grew by more than a few seconds, at a like load (a busy machine slows
   every test), means a slow test crept in, usually one waiting out a real timeout (5s for a click).
   Find it (each test prints its time) and make it faster, or say why it can't be, before committing.
 - Don't race the clock in a test: a page that changes on a timer, or a command timed against a budget,

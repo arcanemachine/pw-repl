@@ -1,5 +1,5 @@
 // REPLs that each need a Chromium of their own: they quit, time out or are killed. A file of their
-// own, so they run alongside repl.test.js's long run on one shared browser.
+// own, so they run alongside the tests that share one browser (sharedBrowser, test/harness.js).
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');

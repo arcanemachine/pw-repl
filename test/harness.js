@@ -1,5 +1,7 @@
 // Real end to end: a private headless Chromium, a local site, and the REPL
 // itself with its server on a temp socket. Nothing is mocked.
+const { before, after, beforeEach, afterEach } = require('node:test');
+const assert = require('node:assert/strict');
 const { spawn } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -411,4 +413,62 @@ async function startRepl(cdpUrl, env = {}) {
   return repl;
 }
 
-module.exports = { SKIP, waitFor, startChrome, startSite, startRepl };
+// For a describe whose tests share one Chromium, site and REPL: starts them before its tests, gives them to
+// onStarted, and stops them after. Returns what its tests send commands with.
+/** @param {(started: { chrome: any, site: any, repl: any }) => void} onStarted */
+function sharedBrowser(onStarted) {
+  let chrome, site, repl;
+
+  before(async () => {
+    chrome = await startChrome();
+    site = await startSite();
+    repl = await startRepl(chrome.cdpUrl);
+    onStarted({ chrome, site, repl });
+  });
+
+  // Each test starts in a fresh fixture tab, so none depends on what an earlier one left behind.
+  beforeEach(async () => {
+    const opened = await repl.run(`tab new ${site.url}/`);
+    assert.equal(opened.status, 'ok', opened.output);
+  });
+
+  // Every mode off, and every tab but the first closed, through the REPL so it sees each one go.
+  // A dialog a failed test left open would hold every command after it, so it is dismissed first.
+  afterEach(async () => {
+    while (/^[* ]*\[\d+\]/.test((await repl.run('dialog')).output)) await repl.run('dialog dismiss');
+    const off = await repl.run('modes off');
+    assert.equal(off.status, 'ok', off.output);
+    for (;;) {
+      const tabs = (await repl.run('tab')).output.match(/^[* ] \[\d+\]/gm) || [];
+      if (tabs.length <= 1) break;
+      await repl.run('tab 1');
+      const closed = await repl.run('tab close');
+      assert.equal(closed.status, 'ok', closed.output);
+    }
+  });
+
+  after(async () => {
+    await repl?.stop();
+    site?.stop();
+    await chrome?.stop();
+  });
+
+  const ok = async command => {
+    const result = await repl.run(command);
+    assert.equal(result.status, 'ok', `${command}\n${result.output}`);
+    return result.output;
+  };
+  // send --file in a process of its own, not spawnSync: the test site is served from this process, and a
+  // file's goto needs it.
+  const pwSend = (args, env = {}) => new Promise(resolve => {
+    const child = spawn(process.execPath, [path.join(ROOT, 'bin', 'pw-repl.js'), 'send', '-e', repl.socket, ...args], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } });
+    let output = '';
+    child.stdout.on('data', d => { output += d; });
+    child.stderr.on('data', d => { output += d; });
+    child.on('close', status => resolve({ status, output }));
+  });
+  const sendFile = (name, env = {}, flags = []) => pwSend(['--file', name, ...flags], env);
+  return { ok, pwSend, sendFile };
+}
+
+module.exports = { SKIP, waitFor, startChrome, startSite, startRepl, sharedBrowser };
