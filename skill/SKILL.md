@@ -41,7 +41,9 @@ the sections below are how to carry it out. With no args, get a REPL running and
 Run `pw-repl where` first, before anything else (with `-e <socket>` for a REPL you were told is on one),
 and check the skill it names against the top of this file. It says whether a REPL is running and how
 `send` reaches it, or that one is still starting (retry shortly; it exits 64 until the REPL serves, as
-when none is running). Right after you start one, for a moment before its process is up, it can still
+when none is running). It exits 64 too for a REPL in tmux without a server that is not at a bare prompt,
+for as long as it is starting, busy with a command or being typed at: one may be running, so wait for it
+rather than start another. Right after you start one, for a moment before its process is up, it can still
 say none is there: retry for a few seconds before taking that as a failed start. There are three ways to
 run one; each takes an optional start URL, which opens in a new tab (with `--launch`, in its browser's
 first tab).
@@ -91,7 +93,8 @@ One REPL serves everyone using its browser: the user at its prompt and any numbe
 client of your own: `PW_CLIENT=<name>` (or `send -c <name>`), with a name that says who you are.
 
 - A client has its own selected tab, so clients do not move each other's. Its commands show in the pane
-  as `[server:<name>]` lines.
+  as `[server:<name>]` lines. Clients need the command server: a REPL in tmux without one refuses `-c`, and
+  has one selected tab, shared by everyone who uses it.
 - `modes` and `tab` say which client turned each mode on and opened each tab. `modes off --mine` turns
   off only what you turned on; `tab close <url-part>` closes a tab you opened.
 - Commands run one at a time, from every client: a long one (`capture on 60s`, `sleep`) holds the rest.

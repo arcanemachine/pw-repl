@@ -432,18 +432,23 @@ describe('pw-repl usage errors', () => {
   });
 });
 
-// A socket file with nothing behind it: what a REPL killed mid-shutdown leaves.
+// A socket file whose server was killed, as a REPL's is: nothing answers at it.
+async function staleSocket(dir) {
+  const socket = path.join(dir, 'stale.sock');
+  const holder = spawn(process.execPath, ['-e', `require('net').createServer().listen(${JSON.stringify(socket)}, () => console.log('up'))`]);
+  await new Promise(resolve => holder.stdout.once('data', resolve));
+  holder.kill('SIGKILL');
+  await new Promise(resolve => holder.once('exit', resolve));
+  assert.ok(fs.statSync(socket).isSocket());
+  return socket;
+}
+
 describe('pw-repl send with a socket that no longer answers', () => {
   let dir, socket;
 
   before(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pw-sh-test-'));
-    socket = path.join(dir, 'stale.sock');
-    const holder = spawn(process.execPath, ['-e', `require('net').createServer().listen(${JSON.stringify(socket)}, () => console.log('up'))`]);
-    await new Promise(resolve => holder.stdout.once('data', resolve));
-    holder.kill('SIGKILL');
-    await new Promise(resolve => holder.once('exit', resolve));
-    assert.ok(fs.statSync(socket).isSocket());
+    socket = await staleSocket(dir);
   });
 
   after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -583,6 +588,40 @@ describe('pw-repl send typing into a tmux pane', { skip: HAS_TMUX ? false : 'tmu
 
   it('refuses a mode list that is not before the prompt', async () => {
     refuses(await paneShowing('pw> (watch)'));
+  });
+
+  const whereIn = session => pwRepl(['where', '-s', session], { env, encoding: 'utf8' });
+
+  it('where says a REPL with no prompt yet is not ready, so a loop on it waits', async () => {
+    const result = whereIn(await paneShowing('Connecting to http://localhost:9222...'));
+    assert.equal(result.status, 64);
+    assert.match(result.stdout, /^tmux: a REPL may be running in session '\S+', but it is not at a bare pw> or pw\[serve\]> prompt \(starting, busy, .*Retry shortly; do not start another$/m);
+  });
+
+  it('where finds a REPL at its prompt, and says which of run and serve it is', async () => {
+    for (const [prompt, started] of [['pw>', 'run; no server'], ['(watch) pw[serve]>', 'serve; send types into its pane']]) {
+      const result = whereIn(await paneShowing(prompt));
+      assert.equal(result.status, 0, result.stderr);
+      assert.ok(result.stdout.includes(`(the REPL was started with pw-repl ${started})`), result.stdout);
+    }
+  });
+
+  it('where does not fall back to a REPL in tmux from a default socket nothing answers at, as send does not', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pw-sh-test-'));
+    try {
+      const socket = await staleSocket(dir);
+      const session = await paneShowing('pw>');
+      // The default socket is one path for the whole machine, maybe in use: another stands in for it.
+      const run = call => spawnSync(process.execPath, ['-e', `require('./lib/client').DEFAULT_SOCKET = ${JSON.stringify(socket)}; require('./lib/send').${call}.then(code => process.exit(code))`],
+        { cwd: path.join(__dirname, '..'), env: { ...process.env, PW_SOCKET: '', PW_ENDPOINT: '', PW_TMUX_SESSION: session }, encoding: 'utf8' });
+      for (const call of ['where({ endpoint: null, session: null })', 'send({ endpoint: null, session: null, client: null, timeout: 2000, command: "info", file: null })']) {
+        const result = run(call);
+        assert.equal(result.status, 64, call);
+        assert.match(result.stderr, /is not answering[\s\S]*use -s <session> or remove \S+stale\.sock/, call);
+      }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   // A stand-in REPL that answers each command with its completion marker.

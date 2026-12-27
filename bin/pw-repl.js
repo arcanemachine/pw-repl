@@ -51,8 +51,8 @@ completion not confirmed, 64 usage or unreachable. pw-repl send --help has the r
 // pw-repl send --help: what send does beyond its usage line.
 const SEND_HELP = `send uses the server when -e, $PW_ENDPOINT, or the socket ($PW_SOCKET, default /tmp/pw-repl.sock) is
 there, and the tmux session (-s, $PW_TMUX_SESSION, default pw-repl) otherwise, where pw-repl run runs.
-If the socket exists but nothing answers, send fails rather than fall back. serve without an endpoint
-serves on that same one: $PW_ENDPOINT, then $PW_SOCKET, then the default.
+If the socket exists but nothing answers, send and where fail rather than fall back. serve without an
+endpoint serves on that same one: $PW_ENDPOINT, then $PW_SOCKET, then the default.
 
 send -c <client> (or $PW_CLIENT) sends as a client of the REPL's with a selected tab of its own, so
 several agents can share one REPL; pw-repl help session has the rest.
