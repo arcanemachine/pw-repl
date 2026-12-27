@@ -19,7 +19,7 @@ If you hit a limitation or write a workaround, consider adding the capability to
   `lib/elements.js` (choosing a match; the interact and mouse commands; highlight), `lib/cursor.js` (the pointer
   drawn over the page, which the element and mouse commands glide first), `lib/touch.js` (touch gestures, under emulate mobile), `lib/toast.js` (a line of text
   over the page), `lib/title.js` (a tab's title, kept), `lib/overlay.js` (the element the cursor and toast are drawn in, one layer each), `lib/inspect.js` (reading the
-  page, screenshots, eval, CDP, waits), `lib/watch.js`, `lib/requestlog.js` (requests, bodies, console,
+  page, screenshots, eval, CDP, waits), `lib/idle.js` (wait idle), `lib/watch.js`, `lib/requestlog.js` (requests, bodies, console,
   WebSocket and SSE messages), `lib/routes.js`, `lib/network.js`, `lib/websockets.js` (closing, dropping and routing WebSockets), `lib/emulation.js` (and viewport), `lib/capture.js`, `lib/profile.js` (performance traces;
   `lib/trace.js` reads and sums them up), `lib/record.js`
   (video, through ffmpeg, and the steps file saved with it), `lib/dialogs.js` and `lib/modes.js`. Beneath them, `lib/tabstate.js` is the one record kept per tab, `lib/kept.js` what is applied again on each new document of a tab (a per-tab setting that must outlast its document, such as the cursor, a toast or a title, goes through it), `lib/cdp.js` the CDP

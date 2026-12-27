@@ -587,6 +587,8 @@ describe('how long send waits', () => {
       'wait .spinner --gone 45s': 45000,
       'wait text "Showing 30" 25s': 25000,
       'wait message 30s': 30000,
+      'wait idle --idle-time 2s main 60s': 60000,
+      'wait idle --idle-time 40s': null,
       'wait message 42': null,
       'sleep 25s': 25000,
       'profile on 60s --cpu': 60000,

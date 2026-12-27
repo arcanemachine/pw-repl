@@ -59,6 +59,53 @@ describe('the REPL waiting, emulating, taking screenshots and recording', { skip
     assert.doesNotMatch(await ok('requests 3 /api/empty'), /--- the page loads \S+\/api\/empty/, 'no load marked where none happened');
   });
 
+  it('waits for the page to go idle: a streamed answer to its end, and says what happened', async () => {
+    // The answer: some of it at once, then nothing until the test ends its stream.
+    await ok('eval fetch("/events").then(async r => { for await (const part of r.body.pipeThrough(new TextDecoderStream())) out.textContent += part; out.textContent += "END"; }); 0');
+    const early = await repl.run('wait idle --idle-time 200ms 1s');
+    assert.match(early.output, /^Error: Not idle for 200ms within 1s: #\d+ \S+\/events has been under way for [\d.]+m?s\. If one never ends \(a long poll\), wait request <part> waits for the one that matters$/);
+    // Whether it sees the page change depends on which comes first, its first look or the end.
+    const waited = repl.run('wait idle 5s');
+    await fetch(`${site.url}/events/end`);
+    assert.match((await waited).output, /^Idle for 500ms, after [\d.]+m?s: 1 request finished \(#\d+ \/events\)(?:, the page changed until [\d.]+m?s)?$/);
+    assert.match(await ok('text #out'), /END$/);
+    // With nothing going on, it says so rather than look like a wait that worked.
+    assert.match(await ok('wait idle --idle-time=200ms'), /^Idle, but nothing happened: no request since the previous command began, and no change in the page in the 200ms watched\./);
+  });
+
+  it('waits for the page to go idle over its frames and shadow roots, or over one part of it', async () => {
+    for (const ticking of ['document.querySelector("#out")', 'document.body.appendChild(document.createElement("x-chat")).attachShadow({ mode: "open" })', 'document.body.appendChild(document.createElement("iframe")).contentDocument.body']) {
+      await ok(`eval window.root = ${ticking}; window.n = 0; window.clock = setInterval(() => { root.textContent = "tick " + ++n; }, 20); 0`);
+      const busy = await repl.run('wait idle --idle-time 100ms 300ms');
+      assert.match(busy.output, /^Error: Not idle for 100ms within 300ms: the page was still changing\. If part of the page never stops \(a clock\), wait idle <selector> /, ticking);
+      assert.match(await ok('wait idle #go --idle-time 100ms 5s'), /no change in #go in the 100ms watched/, 'the part named is quiet');
+      await ok('eval clearInterval(clock)');
+    }
+    // An alert holds the page: said, rather than taken for a page at rest.
+    await ok('eval setTimeout(() => alert("Stop"), 0); 0');
+    await waitFor(async () => /alert "Stop"/.test((await repl.run('dialog')).output), 'the alert');
+    assert.match((await repl.run('wait idle --idle-time 200ms 600ms')).output, /a dialog is open, which holds the page\. dialog shows it, and dialog accept or dialog dismiss answers it/);
+    await ok('dialog dismiss');
+    assert.match((await repl.run('wait idle #nowhere 300ms --idle-time 100ms')).output, /^Error: No element matches #nowhere within 300ms$/);
+    assert.match((await repl.run('wait idle --idle-time 5s 2s')).output, /^Error: The page must stay quiet for 5s \(--idle-time\), and the wait is only 2s: give it longer, as in wait idle --idle-time 5s 15s$/);
+    assert.match((await repl.run('wait idle 300')).output, /^Error: The page must stay quiet for 500ms \(--idle-time\), and the wait is only 300ms/, 'the default counts too');
+    assert.match((await repl.run('wait idle --idle-time soon')).output, /^Error: --idle-time is how long the page must be quiet/);
+  });
+
+  it('waits for an element that comes with the answer to go idle, and not for a sound that plays', async () => {
+    await ok('eval fetch("/api/held").then(() => document.body.insertAdjacentHTML("beforeend", "<p id=late>Here</p>")); 0');
+    const waited = repl.run('wait idle #late --idle-time 200ms 5s');
+    // Time for its first look, which finds nothing. Later than this, the element is only there already.
+    await new Promise(r => setTimeout(r, 300));
+    await fetch(`${site.url}/api/release`);
+    assert.match((await waited).output, /^Idle for 200ms, after [\d.]+m?s: 1 request finished \(#\d+ \/api\/held\)(?:, #late changed until [\d.]+m?s)?$/);
+    // Sanity check: the sound is still being fetched.
+    await ok('eval document.body.append(Object.assign(new Audio("/api/held"), { preload: "auto" })); 0');
+    await waitFor(async () => /pending - media \S+\/api\/held/.test(await ok('requests --all')), 'the sound asked for');
+    assert.match(await ok('wait idle --idle-time 200ms 2s'), /^Idle/);
+    await fetch(`${site.url}/api/release`);
+  });
+
   it('does not take the page being left, when it finishes loading late, for the new one', async () => {
     await ok(`goto ${site.url}/held-load`);
     // goto, as a page that leaves by itself stops loading first. The page being left loads meanwhile.

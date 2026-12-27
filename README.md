@@ -93,7 +93,8 @@ With `npx`, use `npx pw-repl@latest` the same way every time, so every command r
   timezone, a viewport size.
 - **Run code:** `eval` any JavaScript in the page, a line or a file of it, or send a raw CDP command with
   `cdp`; read what a Copy button put on the clipboard (`clipboard`).
-- **Wait:** for an element, some text, a response, a WebSocket or SSE message, or a page load.
+- **Wait:** for an element, some text, a response, a WebSocket or SSE message, a page load, or for the page to
+  go quiet.
 - **Record:** what someone does in a tab (`watch`), a timeline of requests, socket messages and console (`capture`), or a
   video of the tab (`record`), with a virtual pointer (`cursor`), captions (`toast`) and highlights
   (`highlight`).
@@ -152,6 +153,7 @@ example the Docker bridge gateway, `ip route | awk '/default/ {print $3}'`).
 | click what has no selector (a canvas) | `mouse click <x> <y>`, `mouse dblclick <x> <y>`                       |
 | run some JavaScript in the page       | `eval document.title`; `eval --file=check.js` for a long one          |
 | wait for a page or element            | `wait load`, `wait <selector> [--gone]`, `wait text <text>`           |
+| wait until the page goes quiet        | `wait idle [time]`                                                    |
 | choose a file in a file input         | `upload <selector> <file>`                                            |
 | type a password, kept out of the log  | `fill <selector> "{{ PW_PASSWORD }}"` (`pw-repl send --help`)         |
 | answer an alert or a confirm          | `dialog`, then `dialog accept` or `dismiss`                           |

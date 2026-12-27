@@ -8,6 +8,7 @@ Common tasks:
   click what has no selector (a canvas)   mouse click <x> <y>, mouse dblclick <x> <y>
   run some JavaScript in the page         eval document.title; eval --file=check.js for a long one
   wait for a page or element              wait load, wait <selector> [--gone], wait text <text>
+  wait until the page goes quiet          wait idle [time]
   choose a file in a file input           upload <selector> <file>
   type a password, kept out of the log    fill <selector> "{{ PW_PASSWORD }}" (pw-repl send --help)
   answer an alert or a confirm            dialog, then dialog accept or dismiss
@@ -826,7 +827,7 @@ Output is capped; --all right after the command, or at the end, shows everything
       and sends no touch events. The rest apply at once, but what the page already drew with them (times,
       colors set by its script) changes only when it reloads.
 
-  wait [text|request|message] <what> [--gone] [time]   wait for an element, text, a response, message or load
+  wait [text|request|message] <what> [--gone] [time]   wait for an element, text, response, load or idle page
       Arguments:
         <selector>          for a matching element to be visible.
         text <text>         for text to be visible: any part of an element's text, any case. Quote text that
@@ -844,11 +845,16 @@ Output is capped; --all right after the command, or at the end, shows everything
                             quoted waits for that text. Quote text that ends in a number, as for text.
         load                for the page to finish loading (its load event), counting a navigation that began
                             since the previous command began: click a link, then wait load.
+        idle [selector]     for the page to go quiet: no HTTP request under way, and no change to its text or
+                            elements (with a selector, to that element's), for --idle-time. It says what
+                            happened meanwhile, or that nothing did.
         [time]              how long, with no limit (send waits that long too, unless its -t is shorter).
                             Default: 10s.
       Options:
         --gone              until nothing matching is visible (removed or hidden): wait .spinner --gone. Done
                             at once if nothing matches yet, so wait for it to appear first if it may not have.
+        --idle-time <time>  for idle, how long the page must stay quiet: wait idle --idle-time 2s 60s.
+                            Default: 500ms.
 
       A page that changes its own URL without loading (an app's own routing) is not a load: wait for something
       on the new view instead. A wait that times out is an error; the REPL carries on.
@@ -865,6 +871,18 @@ Output is capped; --all right after the command, or at the end, shows everything
       the post. To find it, send one message, and look in requests for the one that took as long as the
       answer. For an answer over a WebSocket or an EventSource that stays open, wait message <text> waits for
       what the app sends at its end, if it sends something (messages shows them).
+
+      With nothing known of the app, wait idle 60s waits for the answer too: the request that streams it is
+      under way until its end, however long it pauses. It is Playwright's networkidle and the page's own
+      changes too.
+
+      What wait idle counts: every HTTP request of the tab, one begun earlier included, but not a video or a
+      sound. WebSockets and EventSources do not count, so over one a pause longer than --idle-time ends the
+      wait early: give it more than the longest pause. A page that never goes quiet runs the wait out, and the
+      error says what kept it busy: for a clock, name the part to look at for changes (wait idle main); for a
+      long poll, which a selector does not leave out, use wait request. Text and elements count as changes,
+      not styles or attributes, and not what is in a closed shadow root. Leave --idle-time at 500ms or more:
+      an app can take a moment before it sends.
 
   sleep <time>                                         wait a fixed time: sleep 1500, or sleep 1.5s
       While recording, each action is already followed by a pause (help record): a sleep adds to it.

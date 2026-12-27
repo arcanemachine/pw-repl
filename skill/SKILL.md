@@ -182,7 +182,8 @@ Before you watch someone, read `help watch`: what it keeps and leaves out, passw
 with another client.
 
 To wait for an answer that streams in (a chat's), `wait request <url-part>` on the request that streams it
-returns once the stream ends (`help wait` says how to find that request).
+returns once the stream ends (`help wait` says how to find that request). With nothing known of the app,
+`wait idle 60s` waits until the page stops changing and no request is under way.
 
 When a page is slow or feels laggy, `requests` shows a slow response; for what the page itself is busy
 with, `profile on` and `profile off` around what you do, or while the user uses it (`help profile`).
