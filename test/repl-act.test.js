@@ -701,6 +701,17 @@ describe('the REPL acting on a page, for one client or several', { skip: SKIP },
     assert.equal(await ok(`text ${go}`), 'Go', 'a ref outside that element still works');
   });
 
+  it('says a ref from before the page loaded is stale, whichever command is given it', async () => {
+    // The second load on gives refs of a frame Playwright forgets at the next one.
+    await ok('reload');
+    const ref = /button "Go"[^\n]* \[ref=(f\d+e\d+)\]/.exec(await ok('snapshot'))[1];
+    await ok('reload');
+    for (const command of [`click ${ref}`, `count ${ref}`, `highlight ${ref}`, `wait ${ref} 1s`]) {
+      assert.equal((await repl.run(command)).output, `Error: No element matches ${ref}\n${ref} is a snapshot ref; if the page changed since that snapshot, take a new one.`, command);
+    }
+    assert.equal(await ok(`wait ${ref} --gone 1s`), `Gone: ${ref}`);
+  });
+
   it('leaves a password field\'s value out of snapshot, html and attrs, and no other field\'s', async () => {
     await ok('fill #pw hunter2');
     await ok('fill #name Ada');
