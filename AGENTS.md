@@ -26,7 +26,8 @@ If you hit a limitation or write a workaround, consider adding the capability to
   session kept per tab and a background tab kept drawing while commands act in it (any other session on a tab is
   detached with its `detachSession`: Chrome resets the tab's kept response bodies when one detaches), `lib/util.js` small shared helpers, and `lib/written.js` the files written and for whom. No facility requires `lib/modes.js` or
   `lib/commands.js`, and a unit test fails on a require cycle, which CommonJS would not report.
-- `bin/pw-repl.js` is the command line; `lib/start.js` connects and runs the prompt; `lib/runner.js`
+- `bin/pw-repl.js` is the command line; `lib/start.js` connects and runs the prompt, over a connection of our own
+  (`lib/connection.js`), so that Playwright does not tell the user's tabs they are in front; `lib/runner.js`
   runs commands one at a time (`quit`, `dialog` and a sent `watch new --wait` skip its queue); `lib/server.js` is the command
   server; `lib/send.js` and `lib/client.js` are `send` and `where`; `lib/background.js` is
   `serve --background`, `attach` and `stop`; `lib/launch.js` is `--launch`; `lib/syntax.js` is how a
