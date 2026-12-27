@@ -70,6 +70,30 @@ describe('the REPL waiting, emulating, taking screenshots and recording', { skip
     await waitFor(async () => /\/next-page\n +"Next"/.test(await ok('tab')), 'the new page');
   });
 
+  it('does not take a route change in the page being left for the new page', async () => {
+    await ok(`goto ${site.url}/held-load`);
+    // The page being left loads once the new one is asked for, and changes its own URL as it does.
+    await ok('eval addEventListener("load", () => history.pushState({}, "", "/routed")); 0');
+    assert.equal((await repl.run(`goto --timeout=300ms ${site.url}/next-page`)).unconfirmed, true, 'still under way');
+    const waited = await repl.run('wait load 200');
+    await fetch(`${site.url}/next-page/answer`);
+    assert.match(waited.output, /^Error: \S+\/routed did not finish loading within 0\.2s/);
+    // The new page is marked as a load once it comes, and the route change never is.
+    await waitFor(async () => /\/next-page\n +"Next"/.test(await ok('tab')), 'the new page');
+    await ok('eval console.log("on the new page")');
+    const marked = await ok('console');
+    assert.match(marked, /--- the page loaded \S+\/next-page\n.*on the new page/);
+    assert.doesNotMatch(marked, /the page loaded \S+\/routed/);
+  });
+
+  it('says a download is not a page, and that the tab stays where it was', async () => {
+    const result = await repl.run(`goto ${site.url}/download`);
+    assert.match(result.output, /^Error: The page did not load: #\d+ \S+\/download 200, not a page \(a download\), so the tab stays where it was$/);
+    assert.equal(result.unconfirmed, undefined, 'the outcome is known');
+    assert.match(await ok('info'), new RegExp(`URL: +${site.url}/\\n`));
+    assert.doesNotMatch(await ok('requests'), /the page loads \S+\/download/);
+  });
+
   it('gives up on a slow page at goto --timeout, outcome unknown, and wait load picks it up', async () => {
     const late = await repl.run(`goto --timeout=300ms ${site.url}/slow-page`);
     assert.equal(late.status, 'error');

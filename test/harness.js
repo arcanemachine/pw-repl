@@ -352,6 +352,7 @@ fetch('/api/big').then(r => r.json()).then(drawLayers);
     if (req.url === '/slow-page') { setTimeout(() => { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<!doctype html><title>Late</title>'); }, 800); return; }
     if (req.url === '/slow-image') { setTimeout(() => { res.writeHead(404); res.end(); }, 800); return; }
     if (req.url === '/style.css') { res.writeHead(200, { 'Content-Type': 'text/css' }); return res.end('h1 { color: teal; }'); }
+    if (req.url === '/download') { res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="report.bin"' }); return res.end('report'); }
     if (req.url === '/api/empty') { res.writeHead(204); return res.end(); }
     if (req.url === '/api/held') { held.push(res); return; }
     if (req.url === '/api/release') {
