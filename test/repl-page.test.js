@@ -59,6 +59,17 @@ describe('the REPL waiting, emulating, taking screenshots and recording', { skip
     assert.doesNotMatch(await ok('requests 3 /api/empty'), /--- the page loads \S+\/api\/empty/, 'no load marked where none happened');
   });
 
+  it('does not take the page being left, when it finishes loading late, for the new one', async () => {
+    await ok(`goto ${site.url}/held-load`);
+    // goto, as a page that leaves by itself stops loading first. The page being left loads meanwhile.
+    assert.equal((await repl.run(`goto --timeout=300ms ${site.url}/next-page`)).unconfirmed, true, 'still under way');
+    const waited = await repl.run('wait load 200');
+    // Answered whatever the wait said: a page left waiting would keep the test site from stopping.
+    await fetch(`${site.url}/next-page/answer`);
+    assert.match(waited.output, /^Error: \S+ did not finish loading within 0\.2s/);
+    await waitFor(async () => /\/next-page\n +"Next"/.test(await ok('tab')), 'the new page');
+  });
+
   it('gives up on a slow page at goto --timeout, outcome unknown, and wait load picks it up', async () => {
     const late = await repl.run(`goto --timeout=300ms ${site.url}/slow-page`);
     assert.equal(late.status, 'error');

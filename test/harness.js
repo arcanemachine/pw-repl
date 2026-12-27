@@ -240,6 +240,8 @@ async function startSite() {
   // Requests for /api/held, answered when /api/release is asked for: a test decides when they finish.
   /** @type {http.ServerResponse[]} */
   const held = [];
+  /** @type {http.ServerResponse | undefined} */
+  let nextPage;
   const handler = (req, res) => {
     req.originalUrl = req.url;
     req.url = new URL(req.url, 'http://fixture').pathname;
@@ -337,6 +339,15 @@ fetch('/api/big').then(r => r.json()).then(drawLayers);
     if (req.url === '/other') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<!doctype html><title>Other</title><h1>Other</h1>'); }
     // Loads for a moment, for wait load.
     if (req.url === '/slow-load') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<!doctype html><title>Slow</title><img src="/slow-image">'); }
+    // A page that has not loaded until /next-page is asked for, which is not answered until /next-page/answer is.
+    if (req.url === '/held-load') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<!doctype html><title>Held</title><img src="/api/held">'); }
+    if (req.url === '/next-page') { for (const waiting of held.splice(0)) waiting.end(); nextPage = res; return; }
+    if (req.url === '/next-page/answer') {
+      nextPage?.writeHead(200, { 'Content-Type': 'text/html' });
+      nextPage?.end('<!doctype html><title>Next</title>');
+      res.writeHead(204);
+      return res.end();
+    }
     // A page whose HTML comes late, for goto --timeout.
     if (req.url === '/slow-page') { setTimeout(() => { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<!doctype html><title>Late</title>'); }, 800); return; }
     if (req.url === '/slow-image') { setTimeout(() => { res.writeHead(404); res.end(); }, 800); return; }
