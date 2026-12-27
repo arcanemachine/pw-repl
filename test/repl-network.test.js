@@ -874,6 +874,31 @@ describe('the REPL and a page\'s network, console, dialogs and overlays', { skip
     assert.match((await repl.run('cursor sideways')).output, /^Error: Usage: cursor \[on \[<selector> \| <x> <y>\] \| off\]/);
   });
 
+  it('draws the cursor and a toast above a modal dialog opened since, with no open popover for the page to find', async () => {
+    const { PNG } = require('playwright-core/lib/utilsBundle');
+    // The dialog fills the page in one color: any other pixel is drawn above it.
+    const above = async () => {
+      const file = /^Saved: (.+)$/m.exec(await ok('screenshot'))[1];
+      const { data } = PNG.sync.read(fs.readFileSync(file));
+      fs.rmSync(file);
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i] !== 0 || data[i + 1] !== 255 || data[i + 2] !== 0) count += 1;
+      return count;
+    };
+    await ok('eval document.body.insertAdjacentHTML("beforeend", `<dialog style="position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: none; outline: none; background: rgb(0, 255, 0)"></dialog>`)');
+    for (const [on, again, off] of [['cursor on', 'mouse move 100 100', 'cursor off'], ['toast Saved', 'toast Closed', 'toast off']]) {
+      await ok(on);
+      await ok('eval document.querySelector("dialog").showModal()');
+      // Sanity check: the dialog, opened after it, covers it.
+      assert.equal(await above(), 0, `${on}, then the dialog`);
+      await ok(again);
+      assert.notEqual(await above(), 0, `${again}, above the dialog`);
+      assert.equal(await ok('eval document.querySelectorAll(":popover-open").length'), '0', on);
+      await ok('eval document.querySelector("dialog").close()');
+      await ok(off);
+    }
+  });
+
   it('marks which of several open dialogs it answers', async () => {
     const confirmSoon = 'eval setTimeout(() => { document.querySelector("#out").textContent = "answered " + confirm("sure?"); })';
     await ok(confirmSoon);

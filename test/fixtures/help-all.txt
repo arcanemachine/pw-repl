@@ -759,7 +759,9 @@ Output is capped; --all right after the command, or at the end, shows everything
       stops. Loading a new page drops them; a page that changes its route without loading keeps them.
 
       The box is drawn over the page, in an element of Playwright's own added to it (x-pw-glass); the page's
-      own elements are not changed, and clicks and typing reach them as before.
+      own elements are not changed, and clicks and typing reach them as before. A page that checks for an open
+      popover of its own (:popover-open), to leave the keys to it, finds this one: highlight off before you
+      try such a page's keys.
 
       Labels (--labels): Playwright labels each box with its locator, which covers what is just below it and
       shows selectors in a screenshot or a video, so the REPL hides the labels unless they are on. On is a
