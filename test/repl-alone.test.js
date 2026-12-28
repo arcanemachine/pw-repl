@@ -202,12 +202,12 @@ describe('quitting at the prompt while a sent command runs', { skip: SKIP }, () 
   });
 });
 
-describe('a REPL whose browser goes away', { skip: SKIP }, () => {
+describe('a REPL whose browser goes away, started with --no-reconnect', { skip: SKIP }, () => {
   let chrome, repl;
 
   before(async () => {
     chrome = await startChrome();
-    repl = await startRepl(chrome.cdpUrl);
+    repl = await startRepl(chrome.cdpUrl, {}, ['--no-reconnect']);
   });
 
   after(async () => {
@@ -218,7 +218,7 @@ describe('a REPL whose browser goes away', { skip: SKIP }, () => {
   it('exits, saying how to start it again', async () => {
     await chrome.stop();
     await waitFor(() => repl.exited, 'the REPL to exit');
-    assert.match(repl.stdout, new RegExp(`Chromium connection lost; queued commands will not run\\. Start the REPL again to carry on: pw-repl serve ${repl.socket}`));
+    assert.match(repl.stdout, new RegExp(`Chromium connection lost at \\S+ \\(WebSocket closed with code 1006\\); queued commands will not run\\. Start the REPL again to carry on: pw-repl serve --no-reconnect ${repl.socket}`));
     assert.equal(repl.code, 1, 'a failure, to whatever started it');
     assert.ok(!fs.existsSync(repl.socket), 'no socket left for where and send to find');
   });

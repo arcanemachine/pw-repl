@@ -106,6 +106,23 @@ undo each other's routes, network or emulation settings.
 
 A REPL in a terminal stops at its prompt (`quit`, or Ctrl-C); `send quit` is refused.
 
+### When Chrome goes away
+
+A REPL that loses Chrome (it was closed or restarted, or the connection dropped) waits for it and
+reconnects by itself, on the same socket. Meanwhile `where` and `send` say so and exit 64: do not start
+another REPL, and retry later or tell the user that Chrome is gone. With no terminal (`--background`) it
+gives up after 10 minutes.
+
+Once back, it has forgotten the session: no tab is selected, no modes are on, and nothing that was
+running or queued is run again. Your next command is refused once (exit 1), whatever it is, to tell you
+so. Then `tab` lists the tabs, whose numbers may have changed and which no longer say who opened them:
+select yours by its URL, take a new `snapshot` (older refs are refused), and turn on again the modes you
+need. The notice says whether it is the same Chrome. In one that was restarted, a page starts over, if it
+is open at all: check what is still done before you do it again.
+
+`--no-reconnect` on `run` or `serve` makes it exit instead, as one started with `--launch` always does.
+Reconnecting needs Node 22.15 or newer, and does not work on Windows: there the REPL exits, and says why.
+
 ## Send commands
 
 ```bash

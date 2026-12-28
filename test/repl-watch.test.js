@@ -151,7 +151,7 @@ describe('the REPL profiling, listing and watching tabs', { skip: SKIP }, () => 
   it('marks the tab in front, as the user\'s tabs say, and never one a client uses', async () => {
     const { chromium } = require('playwright-core');
     // The user, at the browser: a connection that tells no tab it is in front, as pw-repl's own does not.
-    const user = await chromium.connectOverCDP(await connectTo(chrome.cdpUrl, 5000), { noDefaults: true });
+    const user = await chromium.connectOverCDP((await connectTo(chrome.cdpUrl, 5000)).transport, { noDefaults: true });
     try {
       const a = await user.contexts()[0].newPage();
       await a.goto(`${site.url}/?user-a`);
@@ -192,7 +192,7 @@ describe('the REPL profiling, listing and watching tabs', { skip: SKIP }, () => 
   it('groups the tabs under their windows when there are several, and labels a window', async () => {
     assert.doesNotMatch(await ok('tab'), /^Window/m, 'one window: the listing as ever');
     const { chromium } = require('playwright-core');
-    const user = await chromium.connectOverCDP(await connectTo(chrome.cdpUrl, 5000), { noDefaults: true });
+    const user = await chromium.connectOverCDP((await connectTo(chrome.cdpUrl, 5000)).transport, { noDefaults: true });
     const browser = await user.newBrowserCDPSession();
     try {
       const { targetId } = await browser.send('Target.createTarget', { url: `${site.url}/?own-window`, newWindow: true });

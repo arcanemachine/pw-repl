@@ -5,10 +5,11 @@ const { looksLikeEndpoint } = require('../lib/client');
 const { longDuration } = require('../lib/util');
 
 const USAGE = `Usage:
-  pw-repl run [--launch [--headed]] [start-url] [-- <chromium flags>]
+  pw-repl run [--no-reconnect] [--launch [--headed]] [start-url] [-- <chromium flags>]
       connect to the browser and open the prompt
 
-  pw-repl serve [--background] [--launch [--headed]] [[-e] endpoint] [start-url] [-- <chromium flags>]
+  pw-repl serve [--background] [--no-reconnect] [--launch [--headed]] [[-e] endpoint] [start-url]
+                [-- <chromium flags>]
       the same, plus a command server (socket, port, or 127.0.0.1:port; default /tmp/pw-repl.sock);
       --background runs it detached, with its output in a log next to the socket; a socket's folder is
       made if it is missing
@@ -40,7 +41,10 @@ it, and only flags (a start URL goes before --); a --user-data-dir=<dir> among t
 the temporary profile, and kept. PW_CHROME picks which Chromium.
 
 Without --launch, the REPL connects to a browser running with --remote-debugging-port, at $PW_CDP_URL
-(default http://localhost:9222).
+(default http://localhost:9222). When it loses that browser, it waits for it to answer there again and
+starts afresh: no tab selected, no modes on, nothing run again. It waits until you stop it; one with no
+terminal (--background) gives up after 10 minutes. --no-reconnect has it exit instead, as it does with
+--launch, whose browser is gone.
 
 send uses the server when -e, $PW_ENDPOINT, or the socket ($PW_SOCKET, default /tmp/pw-repl.sock) is
 there, and the tmux session where pw-repl run runs otherwise (-s, $PW_TMUX_SESSION, default pw-repl).
@@ -201,7 +205,7 @@ function parseSendArgs(args, subcommand) {
  * @param {boolean} serve
  */
 function startOptions(args, serve) {
-  const options = { serve, endpoint: /** @type {string | null} */ (null), startUrl: /** @type {string | null} */ (null), background: false, launch: false, headed: false, chromeArgs: /** @type {string[]} */ ([]), pidFile: process.env.PW_REPL_PID_FILE || null };
+  const options = { serve, endpoint: /** @type {string | null} */ (null), startUrl: /** @type {string | null} */ (null), background: false, launch: false, headed: false, reconnect: true, chromeArgs: /** @type {string[]} */ ([]), pidFile: process.env.PW_REPL_PID_FILE || null };
   // Whatever follows -- is for the Chromium that --launch starts.
   const split = args.indexOf('--');
   const rest = split === -1 ? [...args] : args.slice(0, split);
@@ -210,6 +214,7 @@ function startOptions(args, serve) {
   if (serve) options.background = flag('--background');
   options.launch = flag('--launch');
   options.headed = flag('--headed');
+  options.reconnect = !flag('--no-reconnect');
   const subcommand = serve ? 'serve' : 'run';
   if (options.headed && !options.launch) usage('--headed is for the Chromium --launch starts; add --launch', subcommand);
   if (options.chromeArgs.length && !options.launch) usage('flags after -- go to the Chromium --launch starts; add --launch', subcommand);

@@ -27,7 +27,9 @@ If you hit a limitation or write a workaround, consider adding the capability to
   detached with its `detachSession`: Chrome resets the tab's kept response bodies when one detaches), `lib/util.js` small shared helpers, and `lib/written.js` the files written and for whom. No facility requires `lib/modes.js` or
   `lib/commands.js`, and a unit test fails on a require cycle, which CommonJS would not report.
 - `bin/pw-repl.js` is the command line; `lib/start.js` connects and runs the prompt, over a connection of our own
-  (`lib/connection.js`), so that Playwright does not tell the user's tabs they are in front; `lib/runner.js`
+  (`lib/connection.js`), so that Playwright does not tell the user's tabs they are in front; `lib/reconnect.js` is how a REPL that
+  lost its browser starts over: the process replaces itself (`process.execve`), so nothing of the old session is left, and what must
+  outlive it goes in its `Handoff`; `lib/runner.js`
   runs commands one at a time (`quit`, `dialog` and a sent `watch new --wait` skip its queue); `lib/server.js` is the command
   server; `lib/send.js` and `lib/client.js` are `send` and `where`; `lib/background.js` is
   `serve --background`, `attach` and `stop`; `lib/launch.js` is `--launch`; `lib/syntax.js` is how a
@@ -60,7 +62,8 @@ If you hit a limitation or write a workaround, consider adding the capability to
   (profile, tabs and windows, watch), `test/repl-page.test.js` (waits, emulation, screenshots, recording,
   navigation) and `test/repl-network.test.js` (requests, routes, sockets, console, modes, dialogs, overlays).
   The suite takes as long as the longest of them: keep them about even. A test whose REPL quits, times out
-  or is killed goes in `test/repl-alone.test.js`, with a Chromium of its own.
+  or is killed goes in `test/repl-alone.test.js`, with a Chromium of its own; one whose REPL loses its browser
+  and reconnects, in `test/repl-reconnect.test.js`.
 - A command's help (`lib/help.js`) follows playwright-cli's layout: `usage` and `summary`; `args` and
   `options`, one `[name, text]` each, with the default in its text (`Default: 750; 0 none.`), and a short
   form in its name (`-d, --delay <time>`); a second long name gets a line of its own (`alias for

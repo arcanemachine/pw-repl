@@ -138,6 +138,10 @@ example the Docker bridge gateway, `ip route | awk '/default/ {print $3}'`).
   it. `pw-repl where` says what is running and how `send` will reach it.
 - For `send` to reach `run`, start it in tmux: `tmux new -s pw-repl`, then `pw-repl run` there.
 - A URL after the command opens in a new tab: `pw-repl serve http://localhost:3000`.
+- When Chrome goes away, the REPL waits for it and reconnects by itself, in the same terminal and on the
+  same socket: no tab selected, no modes on, and nothing run again. It waits until you stop it, or for 10
+  minutes with no terminal (`--background`). `--no-reconnect` has it exit instead, as it does with
+  `--launch`. Reconnecting needs Node.js 22.15 or newer, and does not work on Windows: there it exits.
 - `--launch` works with each of them. Flags after `--` go to that Chromium (flags only; a start URL goes
   before `--`).
 - A REPL of your own goes on a socket of its own: `-e /tmp/mine.sock` on every command, `serve`
@@ -252,7 +256,8 @@ The body may also have `"client": "<name>"`, and `"vars": {"PW_NAME": "<value>"}
 `{{ PW_NAME }}` variables in the command (one line only, else 400). It returns `{"status": "ok" |
 "error", "output": "..."}`, plus `"unconfirmed": true` when the command may or may not have done what it
 was sent to do (it timed out, or the REPL quit while it ran and it was not read-only). While the REPL
-starts, `/run` answers 503 with `"starting": true`: retry. `GET /health` says `"status": "starting"` until
+starts, `/run` answers 503 with `"starting": true`: retry. While it waits for a Chrome it lost, it answers
+the same with `"waiting": true` as well, and `/health` says `"waiting": true` too, with why in `"step"`. `GET /health` says `"status": "starting"` until
 it serves, then `"ok"`. A client that closes its connection before the answer cancels the command, as
 `send` does when it gives up. `pw-repl serve <port>` serves TCP on 127.0.0.1; other addresses are refused.
 

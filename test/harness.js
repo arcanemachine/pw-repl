@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
 const https = require('https');
+const net = require('net');
 const os = require('os');
 const path = require('path');
 
@@ -390,9 +391,9 @@ fetch('/api/big').then(r => r.json()).then(drawLayers);
   };
 }
 
-async function startRepl(cdpUrl, env = {}) {
+async function startRepl(cdpUrl, env = {}, args = []) {
   const socket = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pw-repl-sock-')), 'repl.sock');
-  const proc = spawn(process.execPath, [path.join(ROOT, 'bin', 'pw-repl.js'), 'serve', socket], {
+  const proc = spawn(process.execPath, [path.join(ROOT, 'bin', 'pw-repl.js'), 'serve', ...args, socket], {
     env: { ...process.env, ...env, PW_CDP_URL: cdpUrl },
     stdio: ['pipe', 'pipe', 'pipe'],
   });
@@ -483,4 +484,28 @@ function sharedBrowser(onStarted) {
   return { ok, pwSend, sendFile };
 }
 
-module.exports = { SKIP, waitFor, startChrome, startSite, startRepl, sharedBrowser };
+// Stands between a REPL and its Chromium, so a test can cut the connection, keep the browser away, and
+// bring it back, or another in its place, at the same address.
+async function startLink(cdpUrl) {
+  let port = new URL(cdpUrl).port;
+  const sockets = new Set();
+  const server = net.createServer(near => {
+    const far = net.connect(port, '127.0.0.1');
+    near.pipe(far).pipe(near);
+    for (const socket of [near, far]) {
+      sockets.add(socket);
+      socket.on('error', () => {});
+      socket.on('close', () => { sockets.delete(socket); near.destroy(); far.destroy(); });
+    }
+  });
+  const listen = at => new Promise(resolve => server.listen(at, '127.0.0.1', resolve));
+  await listen(0);
+  const own = server.address().port;
+  return {
+    cdpUrl: `http://127.0.0.1:${own}`,
+    cut: () => new Promise(resolve => { server.close(resolve); for (const socket of sockets) socket.destroy(); }),
+    restore: (to = cdpUrl) => { port = new URL(to).port; return listen(own); },
+  };
+}
+
+module.exports = { SKIP, waitFor, startLink, startChrome, startSite, startRepl, sharedBrowser };

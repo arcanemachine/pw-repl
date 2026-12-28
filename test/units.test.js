@@ -847,3 +847,83 @@ describe('drawing', () => {
     clearTimeout(tabState(p).drawIdle);
   });
 });
+
+describe('waiting for a lost browser', () => {
+  const { waitForBrowser, obstacle, quickLosses, GIVE_UP_AFTER } = require('../lib/reconnect');
+  const handoff = { lostAt: 0, browserId: null, clients: [], history: [], quickLosses: 0 };
+  const refused = () => Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
+
+  // Runs a wait whose clock is the test's: step() is how long each timer took to fire.
+  async function waited(/** @type {import('node:test').TestContext} */ t, connect, unattended, step = ms => ms) {
+    t.mock.method(console, 'log', () => {});
+    t.mock.method(console, 'error', () => {});
+    let now = 0;
+    t.mock.method(Date, 'now', () => now);
+    t.mock.method(global, 'setTimeout', (/** @type {() => void} */ fn, ms) => { now += step(ms); setImmediate(fn); });
+    const browser = await waitForBrowser(connect, { handoff, url: 'http://x', unattended, hasPrompt: false, stop() {}, explain: error => error.message });
+    return { browser, now };
+  }
+
+  it('gives up after 10 minutes awake with no terminal, however long the computer slept', async t => {
+    let tries = 0;
+    let slept = false;
+    const night = 8 * 3600 * 1000;
+    const { browser, now } = await waited(t, async () => { tries += 1; throw refused(); }, true, ms => {
+      if (tries !== 10 || slept) return ms;
+      slept = true;
+      return ms + night;
+    });
+    assert.equal(browser, null);
+    assert.equal(now - night, GIVE_UP_AFTER, 'the sleep did not count');
+  });
+
+  it('waits on past that in a terminal, looking less often', async t => {
+    let tries = 0;
+    const { browser, now } = await waited(t, async () => { tries += 1; if (tries < 400) throw refused(); return 'browser'; }, false);
+    assert.equal(browser, 'browser');
+    assert.ok(now > GIVE_UP_AFTER);
+    assert.ok(now > 400 * 2000, 'more than 2s between tries, in the end');
+  });
+
+  it('says once what holds up a browser that answers', async t => {
+    let tries = 0;
+    await waited(t, async () => { tries += 1; if (tries < 4) throw new Error('Timeout 15000ms exceeded'); return 'browser'; }, true);
+    assert.deepEqual(/** @type {any} */ (console.error).mock.calls.map(call => call.arguments[0]), ['Timeout 15000ms exceeded']);
+  });
+
+  it('stops trying once connections keep being lost right away', () => {
+    let last = handoff;
+    for (let i = 0; i < 5; i++) last = { ...handoff, quickLosses: quickLosses(Date.now(), last) };
+    assert.match(String(obstacle(last.quickLosses)), /^Not reconnecting: the last 5 connections/);
+    assert.equal(quickLosses(Date.now() - 60000, last), 0, 'one that lasted starts the count again');
+  });
+
+  it('hands a session over once, in a file of its own, and leaves any other file alone', t => {
+    const { restart, takeHandoff } = require('../lib/reconnect');
+    const { execve } = /** @type {any} */ (process);
+    t.after(() => { /** @type {any} */ (process).execve = execve; delete process.env.PW_REPL_HANDOFF; });
+    let file = '';
+    /** @type {any} */ (process).execve = (/** @type {string} */ _path, /** @type {string[]} */ _args, env) => { file = env.PW_REPL_HANDOFF; };
+    const told = { ...handoff, clients: [null, 'ann'], history: ['eval 1+1'] };
+    restart(told);
+    assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+    process.env.PW_REPL_HANDOFF = file;
+    assert.deepEqual(takeHandoff(), told);
+    assert.ok(!fs.existsSync(path.dirname(file)));
+    assert.equal(takeHandoff(), null, 'taken once');
+
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'pw-repl-units-'));
+    t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+    process.env.PW_REPL_HANDOFF = path.join(folder, 'handoff.json');
+    fs.writeFileSync(process.env.PW_REPL_HANDOFF, '{}');
+    assert.equal(takeHandoff(), null, 'not one the REPL wrote');
+    assert.ok(fs.existsSync(path.join(folder, 'handoff.json')));
+  });
+
+  it('says that an older Node cannot', t => {
+    const { execve } = /** @type {any} */ (process);
+    t.after(() => { /** @type {any} */ (process).execve = execve; });
+    /** @type {any} */ (process).execve = undefined;
+    assert.match(String(obstacle(0)), /^The REPL reconnects by itself on Node 22\.15 or newer, but not 23\.0 to 23\.10 \(this is v/);
+  });
+});

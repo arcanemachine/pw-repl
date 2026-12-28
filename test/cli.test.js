@@ -414,7 +414,7 @@ describe('pw-repl usage errors', () => {
     assert.match(pwRepl(['--help']).stdout, /pw-repl help \[topic/);
     const bare = pwRepl(['help']);
     assert.equal(bare.status, 0);
-    assert.match(bare.stdout, /^Usage:\n  pw-repl run \[--launch \[--headed\]\] \[start-url\][\s\S]*\n\nThe REPL's own commands: help at the pw> prompt, or pw-repl send help/, 'help at the shell is the usage');
+    assert.match(bare.stdout, /^Usage:\n  pw-repl run \[--no-reconnect\] \[--launch \[--headed\]\] \[start-url\][\s\S]*\n\nThe REPL's own commands: help at the pw> prompt, or pw-repl send help/, 'help at the shell is the usage');
     assert.equal(pwRepl(['help', 'route']).stdout.trimEnd(), require('../lib/help').render('route'), 'with a command, the REPL help');
     assert.equal(pwRepl(['help', '-h']).stdout, bare.stdout, 'help -h is the usage too');
   });
@@ -548,11 +548,11 @@ describe('pw-repl send typing into a tmux pane', { skip: HAS_TMUX ? false : 'tmu
   const sessions = [];
 
   // A node process whose last printed line is `line`, standing in for a REPL in that state.
-  async function paneShowing(line) {
+  async function paneShowing(line, width = 80) {
     const session = `pw-sh-test-${process.pid}-${sessions.length}`;
     sessions.push(session);
     const script = `process.stdout.write(${JSON.stringify(line)}); setInterval(() => {}, 1000)`;
-    spawnSync('tmux', ['new-session', '-d', '-s', session, `${process.execPath} -e '${script}'`]);
+    spawnSync('tmux', ['new-session', '-d', '-x', String(width), '-s', session, `${process.execPath} -e '${script}'`]);
     await shown(session, line);
     return session;
   }
@@ -560,7 +560,7 @@ describe('pw-repl send typing into a tmux pane', { skip: HAS_TMUX ? false : 'tmu
   after(() => sessions.forEach(session => spawnSync('tmux', ['kill-session', '-t', session])));
 
   const shown = (/** @type {string} */ session, /** @type {string} */ line) =>
-    waitFor(() => spawnSync('tmux', ['capture-pane', '-t', session, '-p'], { encoding: 'utf8' }).stdout.includes(line), `the pane to show ${line}`);
+    waitFor(() => spawnSync('tmux', ['capture-pane', '-t', session, '-p', '-J'], { encoding: 'utf8' }).stdout.includes(line), `the pane to show ${line}`);
 
   const refuses = session => {
     const result = pwRepl(['send', '-s', session, 'info'], { env, encoding: 'utf8' });
@@ -596,6 +596,17 @@ describe('pw-repl send typing into a tmux pane', { skip: HAS_TMUX ? false : 'tmu
     const result = whereIn(await paneShowing('Connecting to http://localhost:9222...'));
     assert.equal(result.status, 64);
     assert.match(result.stdout, /^tmux: a REPL may be running in session '\S+', but it is not at a bare pw> or pw\[serve\]> prompt \(starting, busy, .*Retry shortly; do not start another$/m);
+  });
+
+  it('where and send say that a REPL there waits for its browser, and send types nothing', async () => {
+    // Wrapped, in a pane narrower than the line.
+    const session = await paneShowing('Waiting for Chrome at http://localhost:9222 since 18:16:15.721-06:00 (Ctrl-C stops)', 40);
+    const result = whereIn(session);
+    assert.equal(result.status, 64);
+    assert.match(result.stdout, /^tmux: the REPL in session '\S+' lost its browser and reconnects by itself: Waiting for Chrome at http:\/\/localhost:9222 since \S+ \(Ctrl-C stops\)\. Do not start another$/m);
+    const sent = pwRepl(['send', '-s', session, 'info'], { env, encoding: 'utf8' });
+    assert.equal(sent.status, 64);
+    assert.match(sent.stderr, /lost its browser and reconnects by itself: .*; nothing was run\. Do not start another/);
   });
 
   it('where finds a REPL at its prompt, and says which of run and serve it is', async () => {
