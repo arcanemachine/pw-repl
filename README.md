@@ -1,151 +1,114 @@
 # pw-repl
 
-A Playwright REPL for driving Chromium from the command line, made to be shared by you and your AI
-agents.
+A Playwright REPL that drives Chromium from the command line. You and your AI agents can share it.
 
-pw-repl connects to a Chromium over CDP (the Chrome DevTools Protocol), in the browser you already use or
-in one it starts itself. You type commands at a `pw>` prompt. Agents send the same commands from a shell
-with `pw-repl send`. Every command shows in the REPL, whoever sent it, so you always see what an agent
-is doing in your browser, and the agent can see what you did.
+pw-repl connects to Chromium over CDP (the Chrome DevTools Protocol). It uses a browser that is already running,
+or starts one of its own. You type commands at a `pw>` prompt, and agents send the same commands from a shell with
+`pw-repl send`. The REPL shows every command, so you see what an agent does in your browser, and the agent can see
+what you did.
 
 [![pw-repl demo, recorded by pw-repl](docs/pw-repl-demo.webp)](https://github.com/user-attachments/assets/c4114933-8ef2-455e-bc9e-1dd6f1fe9c07)
 
-> NOTE: The REPL window in the above video is simulated. The actual tool runs in a terminal, and your browser will look the same as it usually does. The demo uses the virtual REPL to emphasize what's happening in the `pw-repl` tool as it's working.
-
-A 90-second demo, recorded by pw-repl itself from one script of commands. The command panel on the
-right is part of the demo page, showing what the agent sends.
+pw-repl recorded this 90-second demo itself. The REPL panel in the video is part of the demo page. The real REPL
+runs in a terminal, and your browser looks the same as usual.
 
 ```text
 pw> tab new http://localhost:3000/cart
 pw> snapshot                            # the page by role and name, with [ref=eN] labels
 pw> click e7                            # click by ref, or by any Playwright selector
 pw> requests                            # what the page requested
-pw> body 4                              # what one request got back
-pw> route **/api/cart 500 {"error":"boom"}   # fake a failing backend
+pw> body 4                              # the response body of request 4
+pw> route **/api/cart 500 {"error":"boom"}   # fake a backend failure
 pw> reload
-pw> console error                       # and see how the page copes
+pw> console error                       # the errors the page logged
 ```
+
+## Why use it
+
+- **It uses a browser that stays open.** pw-repl connects to a Chromium that is already running, with its tabs and
+  logins. Chrome needs a separate profile for this, so you log in to your sites there once.
+- **You and your agents share one session.** Any number of agents can use the same browser. Each one can have its
+  own selected tab, and the REPL shows every command.
+- **An agent can see what you did.** Turn on `watch` and reproduce a bug by hand. The agent then gets each step
+  and the requests it caused. `watch save` writes the steps to a file of commands that you can run again.
+- **You can read the network and change it.** pw-repl records requests, response bodies, WebSocket messages and
+  console messages as they happen. You can fake, change, delay or fail a response in one tab, and your other tabs
+  stay as they are.
+- **You can record videos that are easy to follow.** A recording can show a pointer that moves to each click,
+  captions, and boxes around elements.
 
 ## Quick start
 
-You need Node.js 20 or newer. pw-repl can use a Chromium-based browser you already have (Chrome,
-Chromium, ...), or Playwright's own: `npx playwright-core install chromium` downloads it.
+You need Node.js 20 or newer, and a Chromium-based browser such as Chrome. If you have no such browser,
+`npx playwright-core install chromium` downloads the one that Playwright uses.
 
 ```bash
 npx pw-repl@latest run --launch https://example.com
 ```
 
-`--launch` starts a private headless Chromium for the REPL, in a 1280x800 window, and stops it when
-the REPL quits. Add `--headed` to see that browser and click in it yourself. The page opens, and a
-`pw>` prompt waits:
+`--launch` starts a private Chromium with a 1280x800 window, opens the page, and stops the browser when the REPL
+quits. The browser is headless. To see it and click in it yourself, add `--headed`. You then get a `pw>` prompt:
 
 ```text
-pw> help                          # common tasks, and each topic's commands; help <command>, help --grep <text>
+pw> help                          # common tasks, and the commands of each topic
 pw> snapshot
 pw> click e3
 pw> screenshot
 pw> quit
 ```
 
-Commands act on the selected tab. `tab` lists the tabs, with `*` on the selected one, under their windows
-when there are several. `window new [url]` opens a window, `tab new --window <n|label> [url]` opens a tab
-in one without asking Chrome to bring that window forward, `window label <n> <name>` labels one, and
-`window close` closes one. `title <text>` names a tab, and keeps the name across page loads.
+To install pw-repl, run `npm install -g pw-repl`. The command is then `pw-repl`, as in the rest of this page. Without
+an install, use `npx pw-repl@latest` in its place.
 
-### Install
-
-| How          | Setup                                        | Then run                       |
-| ------------ | -------------------------------------------- | ------------------------------ |
-| Without      | nothing                                      | `npx pw-repl@latest <command>` |
-| Global       | `npm install -g pw-repl`                     | `pw-repl <command>`            |
-| From a clone | `npm install` (and `npm link` for `pw-repl`) | `bin/pw-repl.js <command>`     |
-
-With `npx`, use `npx pw-repl@latest` the same way every time, so every command runs the same version.
-
-## Why use it
-
-- **Your browser, as it is.** It connects to a running Chromium, with your tabs, logins and state, and
-  leaves it running when it stops. Nothing is reset to a fresh profile.
-- **One session, seen by everyone.** You and any number of agents drive the same browser, each with a
-  selected tab of its own, and every command shows in the REPL.
-- **What you did, for an agent to read.** `watch` records each step you take in a tab, with the requests
-  it caused. Reproduce a bug by hand and the agent sees exactly what happened. `watch save` keeps the
-  steps as a file of commands that runs them again.
-- **Breaking things on purpose.** Fake, patch, delay or fail responses, cut or slow the network, emulate a
-  phone, dark mode, reduced motion, a locale or a timezone. All of it applies to one tab, so your other
-  tabs are left alone.
-- **Videos that explain themselves.** Record a tab with a pointer that glides to each click, captions on
-  screen, boxes around what matters, and pacing for a viewer.
-
-## What it can do
-
-- **Read the page:** accessibility snapshots with clickable refs, text, HTML, attributes, links, form
-  controls, event listeners, screenshots (viewport, full page, one element with or without a margin
-  around it, or a rectangle).
-- **Act on it:** click, double-click, fill, type, press or hold keys, focus, select, check, drag and drop,
-  upload files, click or drag at a point, scroll the wheel, answer dialogs.
-- **Watch the network:** every request and response body, WebSocket and SSE messages, console messages
-  and page errors, all recorded as they happen.
-- **Change the network:** fake a response (`route`), patch its JSON, delay it, fail it, send it to another
-  URL or redirect it, cut or slow the whole tab's network, close or drop its WebSockets to test
-  reconnecting, or fake a WebSocket's server (`websocket route`) and send the page messages from it.
-- **Emulate:** a phone, dark mode, reduced motion, forced colors, contrast, print styles, a locale, a
-  timezone, a viewport size.
-- **Run code:** `eval` any JavaScript in the page, a line or a file of it, or send a raw CDP command with
-  `cdp`; read what a Copy button put on the clipboard (`clipboard`).
-- **Wait:** for an element, some text, a response, a WebSocket or SSE message, a page load, or for the page to
-  go quiet.
-- **Record:** what someone does in a tab (`watch`), a timeline of requests, socket messages and console (`capture`), or a
-  video of the tab (`record`), with a virtual pointer (`cursor`), captions (`toast`) and highlights
-  (`highlight`).
-- **Profile:** what keeps a page's main thread busy (`profile`): long tasks and the function behind each,
-  forced style and layout, each click's or key's time to the next paint, and dropped frames.
-- **Share:** many clients on one REPL, each with its own tab; a command server on a Unix socket or a local
-  port, with an HTTP+JSON protocol.
+Commands act on the selected tab. `tab` lists the tabs and marks the selected one with `*`.
 
 ## Use your own browser
 
-Start Chrome with remote debugging (on Linux it may be `google-chrome` or `chromium`), then run the REPL
-without `--launch`:
+Start Chrome with remote debugging, then run the REPL without `--launch`. On Linux, the command may be
+`google-chrome` or `chromium`.
 
 ```bash
 chrome --remote-debugging-port=9222 --user-data-dir="$HOME/.config/chrome-debug"
 pw-repl run              # connects to localhost:9222
 ```
 
-Use a separate `--user-data-dir`: recent versions of Chrome do not open the debugging port on the default
-profile. To check that it is up: `curl http://localhost:9222/json/version`. To reach a browser on
-another port or machine, set `PW_CDP_URL=http://host:9222`.
+Recent versions of Chrome do not open the debugging port on the default profile, so use a separate
+`--user-data-dir`. To check that the port is open, run `curl http://localhost:9222/json/version`. If the browser is
+on another port or machine, set `PW_CDP_URL=http://host:9222`.
 
-A headless Chrome works the same way (`chrome --headless=new --remote-debugging-port=9222
---user-data-dir=/tmp/chrome-headless`). Nobody can click a headless browser's dialogs, so answer them
-with `dialog accept` or `dialog dismiss`. Its pages start at about 800x600; `viewport 1280x800` changes
-that.
+A headless Chrome works the same way:
 
-**Browser on the host, REPL in a container:** with host networking, `localhost:9222` reaches the host's
-browser directly. Otherwise, set `PW_CDP_URL` to the host's address as the container sees it (for
-example the Docker bridge gateway, `ip route | awk '/default/ {print $3}'`).
+```bash
+chrome --headless=new --remote-debugging-port=9222 --user-data-dir=/tmp/chrome-headless
+```
+
+Its pages start at about 800x600, and `viewport 1280x800` changes that. Nobody can click its dialogs, so answer them
+with `dialog accept` or `dialog dismiss`.
+
+If the REPL runs in a container and the browser runs on the host, `localhost:9222` works with host networking.
+Without host networking, set `PW_CDP_URL` to the address of the host as the container sees it. For example,
+`ip route | awk '/default/ {print $3}'` prints the Docker bridge gateway.
 
 ## Ways to run it
 
 | Command                      | What you get                                                                       |
 | ---------------------------- | ---------------------------------------------------------------------------------- |
-| `pw-repl run`                | a prompt in this terminal; `send` reaches it only through a tmux session `pw-repl` |
-| `pw-repl serve`              | a prompt (`pw[serve]>`), plus a command server on `/tmp/pw-repl.sock`              |
-| `pw-repl serve --background` | no terminal; output in `/tmp/pw-repl.log`                                          |
+| `pw-repl run`                | a prompt in this terminal                                                          |
+| `pw-repl serve`              | a prompt (`pw[serve]>`), and a command server on `/tmp/pw-repl.sock`               |
+| `pw-repl serve --background` | a command server with no terminal, and its output in `/tmp/pw-repl.log`            |
 
-- `pw-repl attach` shows a background REPL and takes commands, from any terminal. `pw-repl stop` stops
-  it. `pw-repl where` says what is running and how `send` will reach it.
-- For `send` to reach `run`, start it in tmux: `tmux new -s pw-repl`, then `pw-repl run` there.
-- A URL after the command opens in a new tab: `pw-repl serve http://localhost:3000`.
-- When Chrome goes away, the REPL waits for it and reconnects by itself, in the same terminal and on the
-  same socket: no tab selected, no modes on, and nothing run again. It waits until you stop it, or for 10
-  minutes with no terminal (`--background`). `--no-reconnect` has it exit instead, as it does with
-  `--launch`. Reconnecting needs Node.js 22.15 or newer, and does not work on Windows: there it exits.
-- `--launch` works with each of them. Flags after `--` go to that Chromium (flags only; a start URL goes
-  before `--`).
-- A REPL of your own goes on a socket of its own: `-e /tmp/mine.sock` on every command, `serve`
-  included, or set `PW_SOCKET`. `serve <port>` listens on TCP, on 127.0.0.1 only.
+All three accept a start URL, which opens in a new tab (`pw-repl serve http://localhost:3000`), and `--launch`.
+To pass flags to the Chromium that `--launch` starts, put them after `--`, and put the start URL before `--`.
+
+- **A background REPL:** `pw-repl attach` shows it in any terminal and takes commands, and `pw-repl stop` stops it.
+- **Which REPL `send` reaches:** `pw-repl where` says. `send` reaches `pw-repl run` only through tmux: run `tmux new -s
+  pw-repl`, then `pw-repl run` in it.
+- **A second REPL:** give `serve` its own socket with `-e /tmp/mine.sock`, and add the same to `send`, `attach`, `stop`
+  and `where`.
+- **If Chrome closes:** the REPL waits for it and then reconnects, with no tab selected and all modes off. This needs
+  Node.js 22.15 or newer, and does not work on Windows. With `--launch`, the REPL exits instead.
+
+`pw-repl --help` has the other options.
 
 ## Common tasks
 
@@ -188,115 +151,109 @@ example the Docker bridge gateway, `ip route | awk '/default/ {print $3}'`).
 | keep an agent out of my window        | `window label <n> <name>`, `tab new --window <label>`                 |
 | clean up                              | `modes off`                                                           |
 
-`help` lists the rest by topic, `help <command>` has usage and caveats, and `help --grep <text>` searches
-it all.
+`help` lists the other commands by topic. `help <command>` explains one command, and `help --grep <text>` searches
+all of the help.
 
 ### Modes
 
-Some commands turn on a mode that stays on until you turn it off: `watch`, `capture`, `profile`,
-`framelog`, `record`, `route`, `websocket route`, `network off` or `slow`, `emulate`, `viewport`, `highlight`, `cursor`,
-`toast` and `title`.
-While any are on in the selected tab, the prompt shows them: `(watch network:off routes:2) pw>`. `modes`
-lists them for every tab, and `modes off` turns them all off. Each of these commands on its own shows
-its state and what you can run next.
+Some commands turn on a mode that stays on until you turn it off: `watch`, `capture`, `profile`, `framelog`,
+`record`, `route`, `websocket route`, `network off` or `slow`, `emulate`, `viewport`, `highlight`, `cursor`,
+`toast` and `title`. The prompt shows the modes of the selected tab: `(watch network:off routes:2) pw>`. `modes`
+lists the modes of every tab, and `modes off` turns them all off. To see the state of one mode, run its command
+with no arguments.
 
 ## For agents and scripts
 
 ### A skill for agents
 
-`pw-repl skill` prints an agent skill (`SKILL.md`) that teaches an agent to use the REPL: how to start
-it, send commands, and share the browser with the user. Save it as `pw-repl/SKILL.md` in the folder
-your agent reads skills from:
+`pw-repl skill` prints an agent skill (`SKILL.md`). It teaches an agent to start the REPL, send commands and share
+the browser with you. Save it in the folder where your agent looks for skills:
 
 ```bash
 mkdir -p <skills folder>/pw-repl
 npx pw-repl@latest skill > <skills folder>/pw-repl/SKILL.md
 ```
 
-It is stamped with the version it came from and a hash of its text. `pw-repl where` names the skill of
-the pw-repl being run, so an agent can tell when its saved copy is out of date and offer to update it
-(keeping its Custom rules section).
+The skill contains its version and a hash, so an agent can tell when the saved copy is out of date.
 
-### send, clients and where
+### Send commands from a shell
 
 ```bash
 pw-repl send info
-pw-repl send help       # the REPL's commands; works without a running REPL
+pw-repl send help       # the REPL's commands (this works without a running REPL)
 pw-repl where           # which REPL send would reach
 ```
 
-`pw-repl send` sends one command and prints its result, through the server when one is running, and
-through the `pw-repl` tmux session otherwise. Chain several in the shell: `&&` stops at the first that
-fails or is not confirmed (exit 1 or 2), and `;` carries on. `-t` is how long it waits for the answer
-(default 20s, or the command's own time and 10s more, such as `eval --timeout=60s`'s). Times, there
-and in every command, are in milliseconds, as in Playwright, or in seconds with an `s`: `-t 90000` or
-`-t 90s`. A send that gives up cancels its command: one still queued never runs, and one running is no
-longer waited for, though what it began in the page may go on.
+`pw-repl send` sends one command and prints its result. The exit status is 0 if the command worked, 1 if it failed,
+2 if the outcome is not known, and 64 if no REPL is reachable yet or the usage is wrong. `send` waits 20 seconds,
+or longer for a command that has its own time, and `-t` changes that. Times are in milliseconds, or in seconds with
+an `s`: `90000` or `90s`.
 
-Several agents can share one REPL. `pw-repl send -c <name>` (or `PW_CLIENT=<name>`) sends as a client
-with a selected tab of its own, shown in the REPL as `[server:<name>]`. `modes` says which client turned
-each mode on, and `modes off --mine` turns off only the sender's own.
+To share one REPL, give each agent its own name: `pw-repl send -c <name>`, or `PW_CLIENT=<name>`. Each name has its
+own selected tab. Agents without a name share the tab that is selected at the prompt. With a name, the REPL shows
+its commands as `[server:<name>]`. `modes` says who turned on each mode, and `modes off --mine` turns off only your
+own.
 
-`send --file take.txt` runs a file of commands, one per line, and stops at the first that fails: a
-repro to keep, or a video take.
+`pw-repl send --file take.txt` runs a file with one command on each line. It stops at the first command that fails.
 
-**Passwords:** type one as a variable, so it is never in the command, a file of commands or the REPL's
-log: `PW_PASSWORD=... pw-repl send fill '#password' "{{ PW_PASSWORD }}"` (`watch save` writes them that
-way). What reads the page back can still show it: `snapshot`, `html` and `attrs` hide a password field's
-value; `eval` on the field does not.
+Do not type a password in a command, because the REPL logs every command. Use a variable instead (this needs
+`pw-repl serve`):
+
+```bash
+PW_PASSWORD="$(cat <file>)" pw-repl send fill '#password' "{{ PW_PASSWORD }}"
+```
+
+`pw-repl send --help` explains the other options.
 
 ### The HTTP protocol
 
-With `pw-repl serve`, the server speaks HTTP with JSON, for clients of your own:
+`pw-repl serve` accepts commands as JSON over HTTP, so you can write your own client:
 
 ```bash
 curl --unix-socket /tmp/pw-repl.sock -H 'Content-Type: application/json' \
   -d '{"command": "info"}' http://localhost/run
 ```
 
-The body may also have `"client": "<name>"`, and `"vars": {"PW_NAME": "<value>"}` with the values of the
-`{{ PW_NAME }}` variables in the command (one line only, else 400). It returns `{"status": "ok" |
-"error", "output": "..."}`, plus `"unconfirmed": true` when the command may or may not have done what it
-was sent to do (it timed out, or the REPL quit while it ran and it was not read-only). While the REPL
-starts, `/run` answers 503 with `"starting": true`: retry. While it waits for a Chrome it lost, it answers
-the same with `"waiting": true` as well, and `/health` says `"waiting": true` too, with why in `"step"`. `GET /health` says `"status": "starting"` until
-it serves, then `"ok"`. A client that closes its connection before the answer cancels the command, as
-`send` does when it gives up. `pw-repl serve <port>` serves TCP on 127.0.0.1; other addresses are refused.
+The body can also contain:
+
+- `"client": "<name>"`, the name of the client.
+- `"vars": {"PW_NAME": "<value>"}`, the values of the `{{ PW_NAME }}` variables in the command. Each value is one
+  line.
+
+The response is `{"status": "ok" | "error", "output": "..."}`. It can also contain:
+
+- `"unconfirmed": true`, if the command may or may not have done its work.
+- `"starting": true`, with status 503, while the REPL starts. Send the command again later.
+- `"waiting": true`, in addition to `"starting"`, while the REPL waits for a Chrome that it lost.
+
+`GET /health` returns `"status": "starting"` or `"status": "ok"`. While the REPL waits for Chrome, it also returns
+`"waiting": true`, and `"step"` gives the reason. If you close the connection before the response, the REPL cancels
+the command.
+
+`pw-repl serve <port>` listens on a TCP port on 127.0.0.1 only. The port has no access control.
 
 ## How it differs from playwright-cli
 
-[playwright-cli](https://github.com/microsoft/playwright-cli) is Microsoft's command line for agents. It
-gives each agent a browser session of its own, while pw-repl shares one browser between users and agents.
-playwright-cli's command names and most of their options work here too (`help playwright-cli` lists
-them). Where pw-repl differs, it is mostly because someone else may be using the browser:
+[playwright-cli](https://github.com/microsoft/playwright-cli) is Microsoft's command line for agents. It gives each
+agent a separate browser session, but pw-repl shares one browser between users and agents. Most of its command names
+and options also work in pw-repl. Where pw-repl differs, the usual reason is that another person may be using the
+browser. For example, `close` never closes the browser, and a route applies to one tab. `help playwright-cli` lists
+the names and the differences.
 
-- `open` and `close` open a tab and turn off your modes; they never start, close or wipe a browser.
-  `close` also lists the files you wrote that are still there.
-- Routes, network and emulation apply to one tab, not the whole browser.
-- File pickers are not caught, since they may be the user's: `upload` names the input instead.
-- There is no snapshot after every command, since the user reads the REPL too; `snapshot` shows one.
-- Instead of `-s=<session>`, an agent is a client of its own (`send -c <name>`).
-- `watch` records what the user does as steps with their requests, and `watch save` writes them as
-  pw-repl commands to run again, not as Playwright code.
-- `highlight` draws its box without Playwright's locator label, which would cover what is below it and
-  put selectors in screenshots and videos. `highlight --labels on` shows it.
-
-For a browser of its own for each agent, isolated sessions, traces, PDFs or generated test code,
-playwright-cli is the better fit. `record` records a tab's page; to record the shared browser as you see
-it, with your real pointer, use a screen recorder (OBS, `ffmpeg -f x11grab`, macOS `screencapture -v`).
+Use playwright-cli if you want a separate browser for each agent, isolated sessions, traces, PDFs or generated test
+code. To record your screen with your real pointer, use a screen recorder: `record` records only the page.
 
 ## Contributing
 
-`AGENTS.md` describes how the code is laid out, how to add a command, and how releases are cut.
+`AGENTS.md` explains the rules for the code and how to add a command.
 
 ```bash
 npm install
 npm test
 ```
 
-The tests need Node.js 21 or newer. They run against a private headless Chromium they start themselves
-(`PW_TEST_CHROME`, or the one `--launch` would use: Playwright's, then one on the `PATH`) and a local test
-site. The browser tests are skipped when no Chromium is found.
+The tests need Node.js 21 or newer. They start a local test site and their own headless Chromium: the one in
+`PW_TEST_CHROME`, or the one that `--launch` finds. If there is no Chromium, the browser tests are skipped.
 
 ## License
 
