@@ -184,6 +184,8 @@ example the Docker bridge gateway, `ip route | awk '/default/ {print $3}'`).
 | show a pointer where the agent acts   | `cursor on`, then `cursor off`                                        |
 | say what is happening on screen       | `toast <text>`, then `toast off`                                      |
 | point something out on the page       | `highlight <ref>`, then `highlight off`                               |
+| read what a Copy button copied        | `clipboard`                                                           |
+| keep an agent out of my window        | `window label <n> <name>`, `tab new --window <label>`                 |
 | clean up                              | `modes off`                                                           |
 
 `help` lists the rest by topic, `help <command>` has usage and caveats, and `help --grep <text>` searches

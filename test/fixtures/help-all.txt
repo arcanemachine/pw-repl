@@ -35,6 +35,8 @@ Common tasks:
   show a pointer where the agent acts     cursor on, then cursor off
   say what is happening on screen         toast <text>, then toast off
   point something out on the page         highlight <ref>, then highlight off
+  read what a Copy button copied          clipboard
+  keep an agent out of my window          window label <n> <name>, tab new --window <label>
   clean up                                modes off
 
 Modes (watch, capture, profile, framelog, record, route, websocket route, network off or slow, emulate,
@@ -71,8 +73,8 @@ own lists them all.
         (none)              lists the tabs: * marks the selected one, (visible) the one each window shows, and
                             each says who opened it with tab new. With several windows, the tabs are grouped
                             under each (help window).
-        <index>             selects by the number in your latest listing (each client has its own); numbers
-                            change when tabs open or close.
+        <index>             selects, without bringing the tab to the front, by the number in your latest
+                            listing (each client has its own); numbers change when tabs open or close.
         <url-part>          selects the one tab whose URL contains it; refused if none or several do.
         new [url]           opens a tab behind the one in front, so it does not take the window from whoever
                             is using it, and selects it. The URL is read as goto reads it, and takes goto's
@@ -108,6 +110,13 @@ own lists them all.
         label <n> off       takes the label off.
       Options:
         --label <name>      window new labels the window it opens.
+
+      To work where the user is not: tab new --window <n|label> opens your tab in that window, in front there.
+      pw-repl does not ask Chrome to bring a window forward or focus it, but the window manager decides, for
+      window new too.
+
+      Numbers last while the REPL runs, and labels while Chrome runs, for any REPL on it. A popup and an
+      incognito window are windows of their own.
 
       Windows are numbered 1, 2, ... in the order the REPL first sees them, and keep their number while the
       REPL runs; a REPL started again numbers them afresh. A label stays with its window while Chrome runs: a
@@ -203,28 +212,28 @@ first, as Playwright does; profile counts that scroll in the action's step.
         --modifiers=<keys>  keys held down meanwhile, comma-separated: Alt, Control, ControlOrMeta, Meta,
                             Shift.
         --force             skips Playwright's actionability checks (enabled, stable, not covered), as
-                            Playwright's force. For an element marked aria-disabled, which Playwright counts
-                            as disabled, that a page keeps clickable (a greyed menu item that says why).
-                            Several matches are still chosen from as below; a covered ref or single match is
-                            clicked where it is, so what covers it gets the click.
+                            Playwright's force. For an aria-disabled element that a page keeps clickable. What
+                            covers a covered one gets the click.
 
-      Several matches: hidden ones and ones covered by something else (a dialog's overlay) are passed over,
-      and it says which it used: Clicked: text=Buy (match 3 of 4; ...), or names the first when it was the
-      one: (the first of 2 matches: <h1> Buy), as it may not be the one meant. If none can be clicked within
-      5s, it says why for each and does nothing. A ref, or a single match, is clicked as it is, waiting up to
-      5s for it to be ready.
+      Several matches: it clicks the first that is not hidden or covered, and says which. Check that line: it
+      may not be the one you meant (a heading that reads as the button does). A snapshot ref is exact. If none
+      can be clicked within 5s, it says why for each and does nothing.
+
+      A click that opens a new tab (a target=_blank link, or a button that calls window.open) brings it to the
+      front; with --modifiers=ControlOrMeta it opens behind (a popup window may still take the focus). Not for
+      a link that navigates: it would open in a new tab, and the selected tab would stay where it was.
+
+      For a point rather than an element (a marker drawn on a canvas): mouse click <x> <y>, mouse dblclick <x>
+      <y>.
+
+      Several matches: it says which it used, as Clicked: text=Buy (match 3 of 4; ...), or names the first
+      when it was the one: (the first of 2 matches: <h1> Buy). A ref, or a single match, is clicked as it is,
+      waiting up to 5s for it to be ready.
 
       Timed out, it says what stopped it, and Playwright's full call log goes to the REPL's pane or log.
       Stopped by one of Playwright's checks before the click is sent, it did nothing: the element is not
       visible, enabled or stable, or <div class="overlay"> intercepts pointer events (something covers it).
       Stopped after it was sent, as when the page stops answering, the outcome is unknown.
-
-      A click that opens a new tab brings it to the front; with --modifiers=ControlOrMeta it opens behind (a
-      popup window may still take the focus). Only for such a click: an ordinary link then opens in a new tab
-      too, and the selected tab stays where it was.
-
-      For a point rather than an element (a marker drawn on a canvas): mouse click <x> <y>, mouse dblclick <x>
-      <y>.
 
       Scrolled to reach it: like Playwright, every command that acts on an element (click, hover, drag, fill,
       check, ...) first scrolls it into view, in each box that clips it, including a box with overflow:
@@ -378,17 +387,18 @@ first, as Playwright does; profile counts that scroll in the action's step.
                             eased steps over up to 1s (help record).
 
       For what has no selector, such as a marker drawn on a canvas; anything a selector finds is better
-      clicked with click, which waits for it. The mouse stays where it went, for a mouse wheel or mouse down
-      after it. A click, or a mouse down or wheel, outside the viewport is refused: nothing there gets it.
-      mouse move and mouse up go there and say so, as a drag the page holds on to can. The cursor (help
-      cursor) moves there first and shows a ring at a press. Under emulate mobile it is still the mouse; touch
-      sends a finger's events (help touch).
+      clicked with click, which waits for it. The mouse stays where it went. A click, down or wheel outside
+      the viewport is refused. Under emulate mobile it is still a mouse (help touch for a finger).
 
-      A snapshot has no coordinates; eval of getBoundingClientRect gives an element's centre:
+      An element's centre, for its coordinates:
       eval (r => [r.x + r.width / 2, r.y + r.height / 2])(document.querySelector("#map")
         .getBoundingClientRect())
 
-      playwright-cli's mouse move, mouse down, mouse up and mouse wheel run these.
+      Outside the viewport, mouse move and mouse up still go there, and say so, as a drag the page holds on to
+      can.
+
+      The cursor (help cursor) moves there first, and shows a ring at a press. playwright-cli's mouse move,
+      mouse down, mouse up and mouse wheel run these.
 
   touch <gesture> <x> <y> ...                         tap, swipe or pinch at a point, as a finger
       Arguments:
@@ -407,13 +417,14 @@ first, as Playwright does; profile counts that scroll in the action's step.
                             two fingers side by side about x,y, 100px apart, moved apart until they are scale
                             times that far apart, then lifted: 2 zooms in, under 1 (0.5) pinches in.
 
-      <x> <y> are CSS pixels from the top left of the viewport, as for mouse commands. A finger put down
-      outside the viewport is refused; a swipe may end outside it. It needs a touch screen: emulate mobile,
-      then reload, so the page sees one; without it, touch refuses.
+      It needs a touch screen: emulate mobile, then reload; without it, touch refuses. <x> <y> are as for
+      mouse, and a finger put down outside the viewport is refused.
 
       Chromium takes a tap sent soon after a swipe or pinch as part of it, with no click: up to a few seconds
       after (sleep 3s). A page that pans or zooms itself on touch (no touch-action: none) ends a swipe with
       pointercancel, not pointerup, as it would for a finger.
+
+      A swipe may end outside the viewport.
 
       For what these do not make, cdp Input.dispatchTouchEvent, one event at a time (help cdp). Each finger
       has an id, and touchEnd lists the fingers lifted; the others stay down. One finger lifted mid-pinch, the
@@ -440,7 +451,16 @@ Output is capped; --all right after the command, or at the end, shows everything
 
       Refs: a ref (e3; f1e3, f2e3 once the page has loaded again, when the old refs stop working) works as a
       selector in any command: click e3. It belongs to the tab whose snapshot gave it, and can change when the
-      page changes (e102 may become f4e98): take a new snapshot after it does.
+      page changes: take a new snapshot after it does.
+
+      Names, and some text, are printed in quotes, and a quote mark in one as \": button "Say \"hi\"" reads
+      Say "hi" on the page.
+
+      A password field's value is not shown; every other field shows what it holds, and a select its chosen
+      option (snapshot <its ref> shows every option). Past 12000 characters it is cut, saying where: --all
+      shows all.
+
+      Output over 60 lines ends with a line count.
 
       Quotes: some names and text are quoted, YAML-style, as one with a quote mark in it is, and their quotes
       are escaped: paragraph: "Say \"hi\"" is the text Say "hi" on the page, with no backslashes.
@@ -456,9 +476,6 @@ Output is capped; --all right after the command, or at the end, shows everything
       its value. Every other field shows what it holds (textbox "Name": Ada), and a select its chosen option:
       inputs lists the fields without what they hold.
 
-      Output over 60 lines ends with a line count. Past 12000 characters it is cut at the end of a line,
-      saying where: --all shows all.
-
   watch on [options] | off | [n|new] | save <file>     record what happens in the tab; show or save the steps
       Arguments:
         on                  starts recording the tab's steps; after watch off, a new recording.
@@ -467,11 +484,9 @@ Output is capped; --all right after the command, or at the end, shows everything
         new                 only the steps not shown yet, and for the last one, requests that have since
                             arrived and answers to those it showed pending.
         new --wait <time>   watch new, once it has something: waits up to time for someone to act, then
-                            answers once the tab has been quiet for 1s (5s at most), so requests a step starts
-                            a moment later are under it. A slow one shows as pending: the next watch new shows
-                            its answer, and body <#> what it returned. Nothing within time: No new steps. send
-                            waits that long too, unless its -t is shorter (an agent's shell may stop a command
-                            past 10 minutes).
+                            answers once the tab has been quiet for 1s (5s at most). send waits that long too,
+                            but an agent's shell may stop a command past 10 minutes. Through the server, other
+                            commands run meanwhile.
         save <file>         writes the steps as commands, a file that pw-repl send --file <file> runs again;
                             it refuses a file that exists.
       Options (watch on):
@@ -483,6 +498,21 @@ Output is capped; --all right after the command, or at the end, shows everything
         --next-tab [part]   returns at once, then watches the next tab someone opens, or the next whose URL
                             contains part, from its first page, and selects it for you. tab new, a client's
                             own, does not count.
+
+      A step is a click, typing, Enter or Escape, a form change, a submit or a navigation, with up to 5 of the
+      requests it caused under it, how many socket messages came, and a selector for its element, to paste
+      into a command. Scripts, images and other static files are left out, failed ones too: console error and
+      requests --all show what failed. A double-click shows as two clicks, and the REPL's own fill as type;
+      hovering is not recorded. Read a response over 100 KB (body <#>) before the tab navigates, which drops
+      it. Every client sees the same steps, and watch new's place is shared: when another client watches the
+      tab too, use watch <n>.
+
+      Privacy: what is typed is recorded and shown, except in a password field. --no-values leaves out every
+      value.
+
+      Saving (watch save): a goto, then each step as a command, under a # line describing it. A password
+      becomes a variable, "{{ PW_PASSWORD }}": run the file with PW_PASSWORD=... pw-repl send --file
+      login.txt. The file ends with the last step: to end on its result, add a wait for it.
 
       What a step is: a click, typing (once it pauses), Enter or Escape, a form change, a submit or a
       navigation, described by role and name as in snapshot, with up to 5 of the requests it caused under it,
@@ -524,10 +554,11 @@ Output is capped; --all right after the command, or at the end, shows everything
       tab anyone opens: check tab and info once it fires, since another tab opening later does not show in
       watch.
 
-      Waiting for someone (new --wait): sent to the server, it runs beside the queue, so other commands, your
-      own too, run while it waits; at the prompt or through tmux it holds the REPL until it answers. It needs
-      a watch on: it stays with the tab selected when it began. A page that keeps requesting (polling) answers
-      at the 5s limit with them, as (continued).
+      Waiting for someone (new --wait): a slow request shows as pending, and the next watch new shows its
+      answer. Nothing within time: No new steps. Sent to the server, it runs beside the queue, so other
+      commands, your own too, run while it waits; at the prompt or through tmux it holds the REPL until it
+      answers. It needs a watch on: it stays with the tab selected when it began. A page that keeps requesting
+      (polling) answers at the 5s limit with them, as (continued).
 
       Shared: every client sees the same steps, and watch new's place is shared: when another client watches
       the tab too, read it with watch <n>, since each one's watch new would hide steps from the other.
@@ -571,10 +602,19 @@ Output is capped; --all right after the command, or at the end, shows everything
         --cpu               samples JS more often, and adds the functions that ran longest themselves. The
                             trace gets much bigger.
 
-      For "the page feels slow": what the tab's main thread was busy with, and when. It is a Chrome
-      performance trace, as DevTools' Performance panel records (Playwright's browser.startTracing), summed
-      up. Use it around something you do (profile on, click e5, profile off), or while the user uses the page:
-      steps they take in the browser are in it.
+      For "the page feels slow": what the tab's main thread was busy with, and when. Use it around something
+      you do (profile on, click e5, profile off), or while the user uses the page.
+
+      The summary: main-thread time by kind; the load marks, when the page loaded; each long task (over 50ms),
+      with what set it off, its script and the function it spent most time in; forced style and layout, by
+      where in the script; and each click or key press with its time to the next paint, and each scroll or
+      drag with its frames drawn and dropped. --all lists every long task and step.
+
+      A page that freezes: profile on, then do what freezes it. Your commands may time out, but the profile
+      records it all; profile off once the page answers again.
+
+      One profile runs at a time, in a browser. A busy page fills Chrome's buffer in under a minute, and the
+      summary says so. Stopping a long one takes a while: pw-repl send -t 60s profile off.
 
       The summary: main-thread busy time by kind (scripting, style/layout, paint, GC, other); the page's load
       marks, when it loaded; each long task (over 50ms), with what set it off, the script it ran, the function
@@ -589,9 +629,6 @@ Output is capped; --all right after the command, or at the end, shows everything
       is what most of its time went to (GC, style/layout); what set it off is the event or callback that began
       it (timer, promise callbacks); promise callbacks a click handler queued run in the click's task, so show
       as click event. No script is named when none of its code came from a page URL.
-
-      A page that freezes: profile on, then do what freezes it. Your commands wait for the page meanwhile, and
-      may time out, but the profile records it all; profile off once the page answers again.
 
       Size: a busy page fills Chrome's trace buffer in under a minute (one that restyles many elements as it
       draws, sooner), which stops the profile there, and the summary says so. Stopping a long one takes a
@@ -641,6 +678,23 @@ Output is capped; --all right after the command, or at the end, shows everything
                             for. Times are then from that navigation's start. As with any reload, snapshot
                             refs taken before it are stale: snapshot again.
 
+      A row is +ms, the frame's number, and the value, as eval would show it. An expression that throws gives
+      a row of what it threw: use ?. to read what may not be there yet. A page load in between gives a page:
+      <url> line, and the log goes on.
+
+      The expression takes no await and no statements, unless wrapped as (() => { ... })(). Read several
+      things together, in an array:
+
+        framelog on --max=5s [document.getElementById('panel')?.offsetHeight, document.body?.className]
+        click text=Open
+        wait text Loaded
+        framelog off
+
+      Not every row was seen: the first after --reload may be a value the page replaced before it drew
+      anything. A change set and undone within one task is never drawn, and never logged.
+
+      It stops on its own at --max or 2000 rows, and says why. It reads the top page only, not iframes.
+
       A row: +ms frame value, the time from framelog on (with --reload, from the navigation's start), the
       frame's number (1 for the first frame read, and again for a new page's first), and the value as eval
       would show it (undefined, NaN, an element as <div#id.class>). An expression that throws gives a row of
@@ -656,14 +710,6 @@ Output is capped; --all right after the command, or at the end, shows everything
         framelog on document.querySelector('svg')?.getBoundingClientRect()
         framelog on getComputedStyle(document.body).overflow
         framelog on document.querySelectorAll('.spinner').length
-
-      Around an action: turn it on, act, wait for the end state (or a time), then read it. framelog on returns
-      once it is reading, so the action cannot come before it:
-
-        framelog on --max=5s document.getElementById('panel')?.offsetHeight
-        click text=Open
-        wait text Loaded
-        framelog off
 
       Each read comes at the start of a frame, before any requestAnimationFrame callback the page registered
       after framelog began (with --reload, all of them). A change made in such a callback is drawn in that
@@ -727,13 +773,18 @@ Output is capped; --all right after the command, or at the end, shows everything
                             saves it there instead (a JPEG if it ends in .jpg). Relative to the REPL's folder;
                             through pw-repl send, the sender's.
 
+      It brings the tab to the front of its window first: Chrome draws only the tab in front.
+
+      Saved in $PW_SCREENSHOT_DIR (the REPL's, not send's; a folder that exists); without it, next to the
+      REPL's socket when it serves on one of its own, or else in /tmp. Your own earlier file of that name is
+      saved over, never another's.
+
+      To check an element's edges first: highlight <ref|selector>, then highlight off before the shot.
+
       An element: highlight <ref|selector> draws a box over what it matches, to check its edges first
       (highlight off before the shot, which would show it). To find one, watch on, click it in the browser,
       and watch shows its selector; one copied from Chrome's DevTools (Copy > Copy selector) works too,
       quoted.
-
-      Where: $PW_SCREENSHOT_DIR (a folder that exists); without it, next to the REPL's socket when it serves
-      on one of its own, or else in /tmp.
 
       A name or file you saved a screenshot as before, in this REPL, is saved over. Any other file there is
       kept, and the screenshot refused: another client's, another REPL's, or yours from before the REPL
@@ -759,6 +810,9 @@ Output is capped; --all right after the command, or at the end, shows everything
         --labels on|off     labels every box in the selected tab with its locator, as Playwright does, or not:
                             those drawn already too. With a selector or on its own (highlight --labels on).
                             Default: off.
+
+      It stays until highlight off, modes off or a new page. The page's own elements are not changed, and
+      clicks reach them as before.
 
       A highlight is a mode of its tab: modes shows it, modes off hides it, and the REPL hides every one as it
       stops. Loading a new page drops them; a page that changes its route without loading keeps them.
@@ -841,19 +895,16 @@ Output is capped; --all right after the command, or at the end, shows everything
                             not miss it. A WebSocket counts once it opens: wait message waits for what it
                             says.
         message [text]      for a WebSocket or SSE message, sent or received, containing text (any message,
-                            with none), counting one since the previous command began: click, then wait
-                            message, does not miss it. One that came between that command and this one counts
-                            too, so on a socket that sends a heartbeat it returns at once: name text for the
-                            one you want. With no text and a time in seconds, any message within it: wait
-                            message 30s; a lone bare number is still the text (wait message 42), and "30s"
-                            quoted waits for that text. Quote text that ends in a number, as for text.
+                            with none), counting one since the previous command began. On a socket that sends
+                            a heartbeat, name text. Any message within a time: wait message 30s. Quote text
+                            that ends in a number, as for text.
         load                for the page to finish loading (its load event), counting a navigation that began
                             since the previous command began: click a link, then wait load.
         idle [selector]     for the page to go quiet: no HTTP request under way, and no change to its text or
                             elements (with a selector, to that element's), for --idle-time. It says what
                             happened meanwhile, or that nothing did.
-        [time]              how long, with no limit (send waits that long too, unless its -t is shorter).
-                            Default: 10s.
+        [time]              how long to wait at most. Default: 10s; there is no upper limit, and send waits
+                            that long too, unless its -t is shorter.
       Options:
         --gone              until nothing matching is visible (removed or hidden): wait .spinner --gone. Done
                             at once if nothing matches yet, so wait for it to appear first if it may not have.
@@ -863,22 +914,26 @@ Output is capped; --all right after the command, or at the end, shows everything
       A page that changes its own URL without loading (an app's own routing) is not a load: wait for something
       on the new view instead. A wait that times out is an error; the REPL carries on.
 
-      An answer that streams in (a chat): send the message, then wait request <part> right after, with a time
-      long enough for the whole answer. A streamed response counts once its stream ends, not when it starts,
-      and an EventSource once the page closes it, so a pause midway does not end the wait:
+      An answer that streams in (a chat): send the message, then wait for the request that streams it, with a
+      time long enough for the whole answer. It counts once its stream ends, so a pause midway does not end
+      the wait:
 
         press Enter
         wait request /chat/stream 60s
+
+      With nothing known of the app, wait idle 60s does it too. WebSockets and EventSources do not count for
+      idle: over one, wait message <text>, or give --idle-time more than the longest pause.
+
+      wait message and numbers: a lone bare number is the text (wait message 42), and "30s" quoted waits for
+      that text. One that came between the previous command and this one counts too.
+
+      An EventSource is a request that ends once the page closes it, for wait request.
 
       Name the request that streams, and no other: the first match to finish ends the wait, so where the page
       posts the message to /chat/send and streams the answer from /chat/stream, wait request /chat returns on
       the post. To find it, send one message, and look in requests for the one that took as long as the
       answer. For an answer over a WebSocket or an EventSource that stays open, wait message <text> waits for
       what the app sends at its end, if it sends something (messages shows them).
-
-      With nothing known of the app, wait idle 60s waits for the answer too: the request that streams it is
-      under way until its end, however long it pauses. It is Playwright's networkidle and the page's own
-      changes too.
 
       What wait idle counts: every HTTP request of the tab, one begun earlier included, but not a video or a
       sound. WebSockets and EventSources do not count, so over one a pause longer than --idle-time ends the
@@ -939,8 +994,8 @@ clean browser of its own (here, its video-start is record on).
                             screenshot saves. On record off: saves it under that name instead.
         [time]              stops by itself after it, 1s or more. Default: 1 hour (3600s).
       Options (record on):
-        --steps             also save clip.steps.txt next to clip.webm: when and where each command ran
-                            (Steps, below). Default: off.
+        --steps             also save clip.steps.txt next to clip.webm: when and where each command ran, to
+                            find a moment or add captions. Default: off.
         --pause=<ms>        a pause after each action, and each highlight drawn, so the viewer sees it.
                             Default: 750; 0 none.
         --lead=<ms>         still page recorded before record on returns. Default: 1000; counts toward its
@@ -948,6 +1003,17 @@ clean browser of its own (here, its video-start is record on).
         --tail=<ms>         still page recorded after record off, before it stops. Default: 1000; none when it
                             stops at its time.
         --filename=<file>   the file, as playwright-cli writes it.
+
+      It records the page only, at the viewport's size (set it first: viewport 1280x720 fills a 16:9 player),
+      with no pointer (cursor on draws one). It brings the tab to the front first, as screenshot does. One
+      recording per tab.
+
+      Send the take as a file of commands (pw-repl send --file take.txt), or the time between commands is in
+      the video. Use type, not fill, for text the viewer should see typed. help video has the whole way
+      through.
+
+      Playwright's ffmpeg writes only WebM (npx playwright-core install ffmpeg); an MP4 needs a system one
+      with H.264, or $PW_FFMPEG (the REPL's, not send's). About 15 MB a minute.
 
       What it records: the page only, from inside the browser, at the viewport's size in CSS pixels (set it
       first: viewport 1280x720 fills a 16:9 player), with no pointer (cursor on draws one) and no toolbars. A
@@ -1007,6 +1073,11 @@ clean browser of its own (here, its video-start is record on).
         off                 fades it out.
         (none)              says whether it is on, and where.
 
+      With it on, the commands that act on an element or a point move it there smoothly first (150 to 600ms;
+      300 to 1000ms while recording), and a click shows a ring where it lands. Only the drawing moves: the
+      page gets the same input as without it. It stays across page loads, and shows in screenshots and
+      recordings.
+
       The REPL's clicks and typing don't move a pointer on screen, so a recording shows things happening with
       nothing pointing at them. With the cursor on, these commands move it smoothly to their element or point
       before they act: click, dblclick, hover, drag (to each end), fill, type <selector>, press <selector>,
@@ -1042,18 +1113,19 @@ clean browser of its own (here, its video-start is record on).
         --background=<css>  its box's color. Default: rgba(20, 20, 20, .85).
         --opacity=<0-1>     of the whole toast. Default: 1.
 
-      It stays up until toast off or the next toast, which replaces it: the old one fades out, then the new
-      one fades in. It returns once it has faded in, so a screenshot right after it shows it whole. The
-      commands after it run while it is up, so it can say what they are doing.
+      It returns once it has faded in, so a screenshot right after shows it. It stays across page loads, and
+      shows in screenshots and recordings; selectors and snapshot don't see it, and it takes no clicks.
+
+      While the tab records a video, a toast stays up for its read time before the next toast, toast off or
+      record off takes it down, and each waits out the rest.
+
+      It stays up until toast off or the next toast: the old one fades out, then the new one fades in.
 
       Read time (--read-time): while the tab records a video (record on), a toast stays up for its read time
       before the next toast, toast off or record off takes it down; each waits out what is left of it, and
       says so. toast says what its read time is, and past 15s, the send -t the command that takes it down
       needs: send waits 20s by default. A toast with --duration has none: it ends by itself. Not recording,
       nothing waits.
-
-      It is a mode of its tab: modes lists it and modes off turns it off. It stays up across page loads, and
-      shows in screenshots and recordings. Selectors, snapshot and text don't see it, and it takes no clicks.
 
 == network ==
 requests, console and messages (WebSocket and SSE) record all the time; a capture records only while it
@@ -1183,16 +1255,23 @@ runs.
         --content-type=<t>  the type of a body that is not JSON: route <glob> 200 --content-type=text/plain
                             hello.
 
+      A route acts on requests made after it is set: reload for a page already loaded. It belongs to the tab,
+      and lasts until route off or the REPL exits. Routing the same glob again replaces it; where globs
+      overlap, the last one set wins. Example: route **/api/cart patch {"total": 0}
+
+      Each matching request prints a line (Faked:, Patched:, ...) with its number as in requests; one made
+      after your command answered shows only in the REPL window (wait request <glob> waits for it).
+
+      Rewrite and redirect: a ** in the URL takes what the glob's ** matched: route https://host/dashboard/**
+      rewrite https://host/app/dashboard/** sends /dashboard/x to /app/dashboard/x. The request a redirect
+      leads to is not routed again, so a fake for its URL is not used. A WebSocket is not routed (websocket
+      route does that).
+
       Each matching request prints a line (Faked:, Patched:, Delayed:, Aborted:) with its number as in
       requests: in the REPL window, and in the answer to a command running then if that command's client has
       the tab selected. One the page makes after reload or a click has answered shows only in the window (wait
       request <glob> waits for it). requests shows a fake as <status> faked and a patch as <status> patched. A
       route that fails prints "Route failed" and aborts the request.
-
-      A route acts on the requests made after it is set: reload for a page already loaded. Routes belong to
-      the tab and last until route off or the REPL exits. Routing the same glob again replaces it. Where globs
-      overlap, the route set last handles a request, as in Playwright (a replaced one counts as set then). A
-      glob may be quoted. Example: route **/api/cart patch {"total": 0}
 
       Rewrite and redirect: a ** in the URL takes what the glob's ** matched, so the glob may have only one.
       Not **/dashboard/**, which has two: write the host out. route https://host/dashboard/** rewrite
@@ -1252,9 +1331,23 @@ runs.
                             close event with code 1006 and wasClean false, as when the network fails. Through
                             to a server, that socket is closed too.
 
-      To test reconnecting: close for a close the page made, drop for a dropped connection. A library that
-      reconnects only after an unclean close reconnects after drop, not after close. network off does not
-      close an open WebSocket.
+      close is a clean close, as the page's own; drop is a dropped connection. A library that reconnects only
+      after an unclean close reconnects after drop, not after close. network off does not close an open
+      WebSocket.
+
+      A route reaches the sockets the page opens after it: reload for those open already. It belongs to the
+      tab, and lasts until route off, modes off or the REPL exits.
+
+      Answering a fake: a page may give up before you can read and reply. Put the steps in a file, and run it
+      with pw-repl send --file answer.txt:
+
+        websocket route **/chat fake
+        reload
+        wait message hello
+        websocket send {"type":"welcome"}
+
+      Answering a fake in time: wait message returns as soon as the page's message comes, and the send follows
+      at once, in milliseconds. Put nothing between them (a snapshot, a sleep), or the answer is late.
 
       Routes (route): Playwright's routeWebSocket. A route puts a stand-in for WebSocket into the page's
       document at once, and into each page loaded after, so it reaches the sockets the page opens from then
@@ -1264,17 +1357,6 @@ runs.
       marked (sent by pw-repl). A glob may be quoted; routing the same glob again replaces it. Routes belong
       to the tab and last until route off, modes off or the REPL exits. After route off, the page keeps the
       stand-in, passing its sockets through, until a reload.
-
-      Answering a fake in time: a page that waits only briefly for its server's answer gives up before you can
-      read what it sent and reply. Put the steps in a file, ending with the send, and run it with pw-repl send
-      --file answer.txt: wait message <text in the page's message> returns as soon as it comes, and the send
-      follows at once, in milliseconds. Nothing between them (a snapshot, a sleep), or the answer is late
-      again.
-
-        websocket route **/chat fake
-        reload
-        wait message hello
-        websocket send {"type":"welcome"}
 
       close reaches only sockets in the main frame's JavaScript: not those of an iframe or a worker.
 

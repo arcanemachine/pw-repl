@@ -11,6 +11,7 @@ const USAGE = `Usage:
   pw-repl serve [--background] [--no-reconnect] [--launch [--headed]] [[-e] endpoint] [start-url]
                 [-- <chromium flags>]
       the same, plus a command server (socket, port, or 127.0.0.1:port; default /tmp/pw-repl.sock);
+      a port has no access control: any local user can send to it;
       --background runs it detached, with its output in a log next to the socket; a socket's folder is
       made if it is missing
 
@@ -38,7 +39,8 @@ A browser: --launch starts a Chromium of the REPL's own, headless unless --heade
 temporary profile, on a free port of its own (pw-repl where names it). It prints the command it ran, and
 stops with the REPL (Ctrl-C while it starts too); stop returns once it has exited. Flags after -- go to
 it, and only flags (a start URL goes before --); a --user-data-dir=<dir> among them is used instead of
-the temporary profile, and kept. PW_CHROME picks which Chromium.
+the temporary profile, and kept: started in it again, its tabs and logins come back, and load before the
+REPL is attached (reload for their requests and console). PW_CHROME picks which Chromium.
 
 Without --launch, the REPL connects to a browser running with --remote-debugging-port, at $PW_CDP_URL
 (default http://localhost:9222). When it loses that browser, it waits for it to answer there again and
