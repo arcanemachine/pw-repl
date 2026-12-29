@@ -257,6 +257,9 @@ pw-repl send -c <name> close                        # your modes off; tab close 
   tab there, without asking Chrome to bring that window forward. `window new [url]` opens a window, which
   may take the user's focus, depending on their window manager; `window close <n|label>` closes one whose
   tabs you opened.
+- Don't take the front from the user: a click known to open a new tab (a `target=_blank` link, `window.open`)
+  takes `--modifiers=ControlOrMeta`, so it opens behind; any other link would open in a new tab instead of
+  navigating. `screenshot`, `record on` and `tab new --window` do bring their tab to the front.
 - No tab is selected when the REPL starts. A start URL's tab, marked `(the start URL)` in `tab`, is
   selected at its prompt and for `send` without a client name; a named client (`-c`) selects it with
   `tab <index>`. Closing a tab the REPL opened goes back to the tab before it, if the REPL opened that

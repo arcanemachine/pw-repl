@@ -189,6 +189,33 @@ describe('the REPL profiling, listing and watching tabs', { skip: SKIP }, () => 
     }
   });
 
+  it('opens a tab behind the user\'s, with tab new or a ControlOrMeta click', async () => {
+    const { chromium } = require('playwright-core');
+    // The user's tab: no client uses it, and it is told nothing, so it says truly whether it is in front.
+    const user = await chromium.connectOverCDP((await connectTo(chrome.cdpUrl, 5000)).transport, { noDefaults: true });
+    try {
+      const theirs = await user.contexts()[0].newPage();
+      await theirs.goto(`${site.url}/?user-front`);
+      await theirs.bringToFront();
+      const count = () => user.contexts()[0].pages().length;
+      const front = () => theirs.evaluate(() => document.visibilityState);
+      assert.equal(await front(), 'visible');
+      await ok(`tab new ${site.url}/?behind`);
+      assert.equal(await front(), 'visible', 'tab new');
+      await ok('eval document.body.insertAdjacentHTML("beforeend", `<a id="opens" href="/?opened" target="_blank">Opens</a>`)');
+      let tabs = count();
+      await ok('click #opens --modifiers=ControlOrMeta');
+      await waitFor(() => count() === tabs + 1, 'the tab opened behind');
+      assert.equal(await front(), 'visible', 'the click with ControlOrMeta');
+      tabs = count();
+      await ok('click #opens');
+      await waitFor(() => count() === tabs + 1, 'the tab opened in front');
+      await waitFor(async () => await front() === 'hidden', 'a plain click bringing its tab to the front');
+    } finally {
+      await user.close();
+    }
+  });
+
   it('groups the tabs under their windows when there are several, and labels a window', async () => {
     assert.doesNotMatch(await ok('tab'), /^Window/m, 'one window: the listing as ever');
     const { chromium } = require('playwright-core');

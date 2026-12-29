@@ -219,6 +219,10 @@ first, as Playwright does; profile counts that scroll in the action's step.
       visible, enabled or stable, or <div class="overlay"> intercepts pointer events (something covers it).
       Stopped after it was sent, as when the page stops answering, the outcome is unknown.
 
+      A click that opens a new tab brings it to the front; with --modifiers=ControlOrMeta it opens behind (a
+      popup window may still take the focus). Only for such a click: an ordinary link then opens in a new tab
+      too, and the selected tab stays where it was.
+
       For a point rather than an element (a marker drawn on a canvas): mouse click <x> <y>, mouse dblclick <x>
       <y>.
 
