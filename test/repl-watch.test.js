@@ -216,6 +216,34 @@ describe('the REPL profiling, listing and watching tabs', { skip: SKIP }, () => 
     }
   });
 
+  it('lists the tabs when some are frozen, whether they froze before their first listing or after', async () => {
+    const { chromium } = require('playwright-core');
+    const user = await chromium.connectOverCDP((await connectTo(chrome.cdpUrl, 5000)).transport, { noDefaults: true });
+    const browser = await user.newBrowserCDPSession();
+    const frozen = [];
+    const freeze = async name => {
+      const { targetId } = await browser.send('Target.createTarget', { url: `${site.url}/?${name}`, background: true });
+      frozen.push(targetId);
+      const page = () => user.contexts()[0].pages().find(p => p.url().endsWith(`?${name}`));
+      await waitFor(page, name);
+      await page().waitForLoadState();
+      return () => page().evaluate(() => { setTimeout(() => { for (;;); }); });
+    };
+    try {
+      const later = await freeze('frozen-later');
+      await ok('tab');
+      await later();
+      await (await freeze('frozen-first'))();
+      const listing = await ok('tab');
+      for (const name of ['frozen-first', 'frozen-later']) assert.match(listing, new RegExp(`\\?${name}\\n +"\\[no answer: the tab is busy or frozen`), name);
+      assert.match(listing, /^\* .*\n +"Fixture"$/m, 'the others as ever');
+    } finally {
+      for (const targetId of frozen) await browser.send('Target.closeTarget', { targetId });
+      await waitFor(async () => !/\?frozen/.test(await ok('tab')), 'the frozen tabs closing');
+      await user.close();
+    }
+  });
+
   it('groups the tabs under their windows when there are several, and labels a window', async () => {
     assert.doesNotMatch(await ok('tab'), /^Window/m, 'one window: the listing as ever');
     const { chromium } = require('playwright-core');
