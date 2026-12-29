@@ -19,7 +19,7 @@ adding an item`). With no args, get a REPL running and ask what to do.
 ## Start it
 
 Run `pw-repl where` first. It says whether a REPL is running and how `send` reaches it. If one is running
-for the browser you need, use it, as a client of your own (below), rather than start another. It exits 64
+for the browser you need, use it, as a client of your own (below), rather than start another. `where` exits 64
 when none is reachable, and also while one is starting, busy in tmux, or waiting for a Chrome it lost: it
 says which, so wait and retry then. Right after a start it can say for a moment that none is there.
 
@@ -106,10 +106,8 @@ Some that are easy to miss:
   not in.
 - `help video` says how to record a video.
 
-If you know playwright-cli, its command names work too (`help playwright-cli`). What differs, since the
-browser is shared: `open` opens a new tab each time (`goto` navigates), `close` only turns off your modes,
-`-c <name>` takes the place of `-s=<session>`, no snapshot follows a command, routes, network and emulation
-are per tab, and `upload <selector> <file>` names the input rather than catching the file picker.
+If you know playwright-cli, its command names work too, and `help playwright-cli` says what differs, since
+the browser is shared: for one, routes, network and emulation are per tab.
 
 ## Sharing the browser
 
@@ -122,16 +120,16 @@ are per tab, and `upload <selector> <file>` names the input rather than catching
 - **The front:** don't take it from the user. A click that opens a new tab (a `target=_blank` link, or a
   button that opens one) takes `--modifiers=ControlOrMeta`, so it opens behind; a link that navigates would
   open in a new tab instead. `screenshot`, `record on` and `tab new --window` do bring their tab to the
-  front, and `window new` may take the focus.
+  front of its window, and `window new` may take the focus.
 - **Passwords:** a password manager may fill a login form, but the page can read the field as empty until
   someone clicks in it. Check it by its length (`eval` on its `value.length`), never read or print it; if it
   stays empty, ask the user to fill it.
 - **Dialogs:** nothing answers one on its own, and its page waits until `dialog accept` or `dialog dismiss`.
 - **Clipboard:** in a browser with a window, `clipboard` reads the user's own, which may hold a password:
   ask the user first.
-- **Clean up:** modes and tabs stay until they are turned off or closed. When done, `modes off --mine`, and
-  `tab close <url-part>` for each tab you opened. `modes off` alone turns off everyone's. `close` also lists
-  the files you wrote: remove those not needed, and only your own.
+- **Clean up:** modes and tabs stay until they are turned off or closed. When done, `close` turns off your
+  modes and lists the files you wrote (remove those not needed, and only your own), and `tab close
+  <url-part>` closes each tab you opened. `modes off` turns off everyone's modes.
 
 ## Custom rules
 
