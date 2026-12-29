@@ -32,6 +32,10 @@ If you hit a limitation or write a workaround, consider adding the capability to
 - Don't assume a feature works for others as it does on the developer's system: windows, focus and desktops
   depend on the window manager, and the OS and browser setup differ too. Build and document for that.
 - Comment the *why* when it isn't obvious from the code.
+- Commits follow [Conventional Commits](https://www.conventionalcommits.org/), with an optional scope
+  (`fix(watch): ...`).
+- Dependencies are the newest stable release at least 7 days old (`.npmrc`). `@types/node` stays on the major of the
+  oldest Node in `engines`, so that type-checking flags an API that Node lacks.
 - `npm run typecheck` type-checks `bin/` and `lib/` (`tsc` over the JavaScript, no build step): run it before a
   commit, and keep it clean. Types go in JSDoc, and what JSDoc cannot declare in `types/globals.d.ts`. A gap
   in someone else's types is filled with a cast or that file, never by changing what the code does.
@@ -44,17 +48,15 @@ If you hit a limitation or write a workaround, consider adding the capability to
   - `test/repl-alone.test.js` is for a REPL that quits, times out or is killed, `repl-reconnect` for one that
     loses its browser.
 - A command's help (`lib/help.js`) follows playwright-cli's layout, as its neighbours show:
-  - A paragraph of `detail` has one theme, and starts with a label (`Steps (--steps):`).
-  - `more`: what only goes wrong now and then, shown by `help <command> --all`; `moreAbout` names what is in it. An
-    error about something in it ends by naming it (`help record --all`).
+  - A paragraph has one theme, and a longer one starts with a label (`Steps (--steps):`).
+  - `detail` is short: what a caller needs to use the command right. A caveat stays in it if, without it, a caller
+    would misread a result or lose something, with nothing on screen to say so. The full account goes in `more`,
+    shown by `help <command> --all`, and `moreAbout` names what is in it. An error about something in `more` ends
+    by naming it (`help record --all`).
   - `wrap()` lays paragraphs out at 104 columns, and keeps one with a bullet, a table or an indented example as
     written.
   - After an intended change, save `test/fixtures` again (the command is in `test/units.test.js`). `TASKS` and
     `MODES` are in the README too, and a unit test compares them.
-- Time each full run, and put the result in the body of the commit it tests (`npm test: 151 tests, 79s`), with the
-  load average (`uptime`) when it is high. Compare with the last one (`git log --grep='npm test:'`): more than a
-  few seconds' growth at a like load means a slow test crept in, usually one waiting out a real timeout (5s for a
-  click). Make it faster, or say why it can't be, before committing.
 - Don't race the clock in a test: a page that changes on a timer, or a command timed against a budget,
   fails on a busy machine. Have the page change when the test asks (eval), or measure the thing itself
   (frames drawn, not clicks timed). A click waits for its element to hold still for two frames.
@@ -63,22 +65,3 @@ If you hit a limitation or write a workaround, consider adding the capability to
   to `lib/`. Stop a process by its pid, after checking what it is, never by a pattern.
 - `skill/SKILL.md` is how agents learn to use the REPL: keep it in step with a change to how it is used, its Custom
   rules section empty, and its `<!-- pw-repl skill stamp -->` line, which `pw-repl skill` fills in.
-
-## Releasing
-
-Commits follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `docs:`,
-`test:`, `chore:` and so on, with an optional scope (`fix(watch): ...`). Versions follow semver; before
-1.0, a change that breaks how the REPL is used is a minor bump (0.2.0 to 0.3.0), anything else a patch.
-
-1. `npm outdated` and `npm audit` show nothing that needs doing first: a dependency bumped after the tag means
-   cutting the release again. Dependencies are always the newest stable release at least 7 days old (`.npmrc`'s
-   `min-release-age=7`), never pinned back. When the newest breaks a test, fix it in our code; only a regression
-   of the dependency's own, with the fix already in its next release, keeps the version before it, until that
-   release ships. `@types/node` stays on the major of the oldest Node in `engines`, so that
-   type-checking flags an API that Node lacks: move it up when `engines` does.
-2. `npm run release <patch|minor|major>` cuts it: on a clean tree, it runs the typecheck and the tests, sets the
-   version, commits it as `chore: release X.Y.Z` and tags it `vX.Y.Z`. A failed check leaves no commit and no tag.
-3. The maintainer runs `npm run deploy`, which pushes, then publishes. It refuses unless HEAD is the tagged commit and
-   the tree is clean, untracked files included. With commits on top of the release: `npm run deploy -- --last`.
-
-A release cut too early and not pushed yet is undone (its commit and tag) and cut again after the fixes.
